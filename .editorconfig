@@ -13,3 +13,91 @@ indent_size = 2
 
 [*.md]
 trim_trailing_whitespace = false
+
+# ---- Analyzer settings (AnalysisMode=All with a moderate set switched off) ----
+[*.cs]
+# Plugin code runs inside Jellyfin's host; no SynchronizationContext to worry about.
+dotnet_diagnostic.CA2007.severity = none
+# No localisation of exception/log messages.
+dotnet_diagnostic.CA1303.severity = none
+# LoggerMessage delegates are overkill for the handful of log lines here.
+dotnet_diagnostic.CA1848.severity = none
+dotnet_diagnostic.CA1873.severity = none
+# Config/DTO classes need settable collections and arrays (XmlSerializer, System.Text.Json).
+dotnet_diagnostic.CA2227.severity = none
+dotnet_diagnostic.CA1819.severity = none
+dotnet_diagnostic.CA1002.severity = none
+# URLs arrive as strings from JSON and config.
+dotnet_diagnostic.CA1054.severity = none
+dotnet_diagnostic.CA1055.severity = none
+dotnet_diagnostic.CA1056.severity = none
+# Sync and HTTP boundaries deliberately catch broad exceptions and report them.
+dotnet_diagnostic.CA1031.severity = none
+# Internal sealed types are instantiated through DI or reflection.
+dotnet_diagnostic.CA1812.severity = none
+# Nested public types and "Kind"-style names are fine.
+dotnet_diagnostic.CA1034.severity = none
+dotnet_diagnostic.CA1724.severity = none
+dotnet_diagnostic.CA1716.severity = none
+dotnet_diagnostic.CA1711.severity = none
+dotnet_diagnostic.CA1720.severity = none
+# String normalisation to lower case is intended (file names, ids).
+dotnet_diagnostic.CA1308.severity = none
+# Culture-specific formatting is handled explicitly where it matters.
+dotnet_diagnostic.CA1305.severity = suggestion
+dotnet_diagnostic.CA1307.severity = none
+dotnet_diagnostic.CA1309.severity = none
+dotnet_diagnostic.CA1310.severity = suggestion
+# Exceptions here don't need every standard constructor.
+dotnet_diagnostic.CA1032.severity = none
+dotnet_diagnostic.CA1064.severity = none
+# Static holders are fine.
+dotnet_diagnostic.CA1052.severity = none
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA1062.severity = none
+dotnet_diagnostic.CA1508.severity = none
+dotnet_diagnostic.CA5394.severity = none
+dotnet_diagnostic.CA1024.severity = none
+dotnet_diagnostic.CA1822.severity = suggestion
+dotnet_diagnostic.CA2000.severity = suggestion
+dotnet_diagnostic.CA1859.severity = none
+dotnet_diagnostic.CA1860.severity = none
+dotnet_diagnostic.CA1851.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA1865.severity = none
+dotnet_diagnostic.CA1866.severity = none
+dotnet_diagnostic.CA1869.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA2234.severity = none
+dotnet_diagnostic.CA1001.severity = suggestion
+dotnet_diagnostic.CA1063.severity = none
+dotnet_diagnostic.CA1816.severity = none
+dotnet_diagnostic.CA1806.severity = suggestion
+dotnet_diagnostic.CA1028.severity = none
+dotnet_diagnostic.CA1027.severity = none
+dotnet_diagnostic.CA1008.severity = none
+dotnet_diagnostic.CA1513.severity = none
+dotnet_diagnostic.CA1512.severity = none
+dotnet_diagnostic.CA1031.severity = none
+dotnet_diagnostic.CA1040.severity = none
+dotnet_diagnostic.CA1823.severity = suggestion
+dotnet_diagnostic.CA1814.severity = none
+dotnet_diagnostic.CA1003.severity = none
+dotnet_diagnostic.CA1030.severity = none
+dotnet_diagnostic.CA1068.severity = none
+dotnet_diagnostic.CA5351.severity = none
+# Test projects: xUnit naming and literal strings.
+[tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA2000.severity = none
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA5394.severity = none
+dotnet_diagnostic.CA1849.severity = none
+dotnet_diagnostic.CA1050.severity = none
+dotnet_diagnostic.CA2201.severity = none
+dotnet_diagnostic.CA1835.severity = none
+dotnet_diagnostic.CA1001.severity = none
+dotnet_diagnostic.CA2025.severity = none
+dotnet_diagnostic.CA2012.severity = none
+dotnet_diagnostic.CA1847.severity = none

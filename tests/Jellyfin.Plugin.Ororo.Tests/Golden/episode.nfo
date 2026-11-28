@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<episodedetails>
+  <title>Double Bill</title>
+  <showtitle>The Loudest Example</showtitle>
+  <season>1</season>
+  <episode>3</episode>
+  <episodenumberend>4</episodenumberend>
+  <plot>Two in one.</plot>
+  <aired>2019-07-15</aired>
+  <uniqueid type="ororo" default="true">episode-51818</uniqueid>
+</episodedetails>

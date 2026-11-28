@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Ororo.Client</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Shared framework only (logging and IHttpClientFactory); nothing extra is shipped. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Ororo.Client.Tests" />
+    <InternalsVisibleTo Include="Jellyfin.Plugin.Ororo" />
+    <InternalsVisibleTo Include="Jellyfin.Plugin.Ororo.Tests" />
+  </ItemGroup>
+</Project>

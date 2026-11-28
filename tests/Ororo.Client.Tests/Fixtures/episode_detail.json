@@ -1,0 +1,23 @@
+{
+ "id": 51816,
+ "name": "Pilot",
+ "show_name": "The Loudest Example",
+ "season": 1,
+ "number": "1",
+ "url": "https://static-de3.ororo.tv/uploads/video/file/51816/x.smil/playlist_fmp4.m3u8?wmsAuthSign=c2VydmVyX3RpbWU9MTEvMjgvMjAyNiAxMDowMDowMCBBTSZoYXNoX3ZhbHVlPUZBS0VGQUtFRkFLRUZBS0VGQUtFRkE9PSZ2YWxpZG1pbnV0ZXM9MTkyMCZzdHJtX2xlbj0yNCZpZD0wKyt2aWRlbys1MTgxNg==",
+ "download_url": "https://static-de3.ororo.tv/uploads/video/file/51816/x_720p.mp4?attachment=true&wmsAuthSign=c2VydmVyX3RpbWU9MTEvMjgvMjAyNiAxMDowMDowMCBBTSZoYXNoX3ZhbHVlPUZBS0VGQUtFRkFLRUZBS0VGQUtFRkE9PSZ2YWxpZG1pbnV0ZXM9MTkyMCZzdHJtX2xlbj0yMDAmaWQ9MCsrdmlkZW8rNTE4MTY=",
+ "subtitles": [
+  {
+   "lang": "en",
+   "url": "https://front.ororo.tv/uploads/subtitle/file/1/en.vtt"
+  },
+  {
+   "lang": "es",
+   "url": "https://front.ororo.tv/uploads/subtitle/file/2/es.vtt"
+  }
+ ],
+ "versions": {
+  "240p": "/uploads/video/file/51816/x_240p.mp4",
+  "720p": "/uploads/video/file/51816/x_720p.mp4"
+ }
+}

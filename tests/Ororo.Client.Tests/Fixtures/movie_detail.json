@@ -1,0 +1,49 @@
+{
+ "id": 7578,
+ "name": "The Example Bros. Movie",
+ "imdb_id": "6718170",
+ "imdb_rating": 7.0,
+ "year": "2023",
+ "desc": "Plumbers & <friends> save the day.",
+ "backdrop_url": "https://uploads.ororo-mirror.tv/uploads/movie/backdrop/7578/b.jpg",
+ "array_genres": [
+  "Animation",
+  "Family"
+ ],
+ "array_countries": [
+  "JP",
+  "US"
+ ],
+ "resolution": "HD",
+ "length": 92,
+ "updated_at": 1794834049,
+ "poster_thumb": "https://front.ororo.tv/uploads/movie/poster/7578/p.jpg",
+ "url": "https://static-de3.ororo.tv/uploads/movie/file/7578/movie.smil/playlist_fmp4.m3u8?wmsAuthSign=c2VydmVyX3RpbWU9MTEvMjgvMjAyNiAxMDowMDowMCBBTSZoYXNoX3ZhbHVlPUZBS0VGQUtFRkFLRUZBS0VGQUtFRkE9PSZ2YWxpZG1pbnV0ZXM9MTkyMCZzdHJtX2xlbj0yNCZpZD0wKyttb3ZpZSs3NTc4",
+ "download_url": "https://static-de3.ororo.tv/uploads/movie/file/7578/movie_1080p.mp4?attachment=true&wmsAuthSign=c2VydmVyX3RpbWU9MTEvMjgvMjAyNiAxMDowMDowMCBBTSZoYXNoX3ZhbHVlPUZBS0VGQUtFRkFLRUZBS0VGQUtFRkE9PSZ2YWxpZG1pbnV0ZXM9MTkyMCZzdHJtX2xlbj0yNCZpZD0wKyttb3ZpZSs3NTc4",
+ "subtitles": [
+  {
+   "lang": "en",
+   "url": "https://front.ororo.tv/uploads/subtitle/file/695863/en.vtt"
+  },
+  {
+   "lang": "cs",
+   "url": "https://front.ororo.tv/uploads/subtitle/file/695864/cs.vtt"
+  },
+  {
+   "lang": "pt",
+   "url": "https://front.ororo.tv/uploads/subtitle/file/695865/pt.vtt"
+  },
+  {
+   "lang": "en",
+   "url": "https://front.ororo.tv/uploads/subtitle/file/695866/en2.vtt"
+  }
+ ],
+ "versions": {
+  "480p": "/uploads/movie/file/7578/movie_480p.mp4",
+  "720p": "/uploads/movie/file/7578/movie_720p.mp4",
+  "1080p": "/uploads/movie/file/7578/movie_1080p.mp4"
+ },
+ "trailer": "AAAAAAAAAAA",
+ "slug": "the-example-bros-movie",
+ "user_popularity": 2
+}
