@@ -8,6 +8,9 @@ Titles appear as normal Jellyfin libraries and stream on demand from Ororo. **No
 
 > **Status: 0.1 (pre-release).** Tested end to end against Jellyfin 12.4 in CI. See [`CHANGELOG.md`](CHANGELOG.md).
 
+> 📖 **New here? Follow the [step-by-step How-to guide](docs/HOWTO.md)**: installing, configuring Jellyfin, and
+> setting up Wholphin on Android TV, with screenshots.
+
 ## Requirements
 - Jellyfin **12.4** or newer (the plugin targets ABI 12.4.0.0).
 - A paid Ororo.tv account. Free plans are limited to 30 minutes a day by Ororo; the plugin tells you when Ororo refuses with "quota/plan".
