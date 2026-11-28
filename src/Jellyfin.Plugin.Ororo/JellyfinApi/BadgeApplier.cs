@@ -64,6 +64,7 @@ public sealed class BadgeApplier
             label = label[..16];
         }
 
+        var version = PosterBadge.TemplateVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + label;
         var index = LoadIndex();
         if (label.Length == 0 && index.Count == 0)
         {
@@ -79,79 +80,30 @@ public sealed class BadgeApplier
             IsVirtualItem = false,
         });
 
-        // Posters, plus the landscape images that Continue Watching / Next Up rows use (episode stills, series thumbs).
-        var targets = items
-            .Where(i => !string.IsNullOrEmpty(i.Path) && Sync.SafetyGuard.IsUnder(root, i.Path))
-            .SelectMany(i => i is MediaBrowser.Controller.Entities.TV.Series
-                ? new[] { (Item: i, Type: ImageType.Primary), (Item: i, Type: ImageType.Thumb) }
-                : new[] { (Item: i, Type: ImageType.Primary) });
-        foreach (var (item, type) in targets)
+        foreach (var item in items.Where(i => !string.IsNullOrEmpty(i.Path) && Sync.SafetyGuard.IsUnder(root, i.Path)))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var key = item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture) + (type == ImageType.Primary ? string.Empty : "-" + type.ToString().ToLowerInvariant());
-            var badgePath = Path.Combine(Folder, key + ".jpg");
-            var image = item.GetImageInfo(type, 0);
-            index.TryGetValue(key, out var entry);
-            var showingBadge = image is not null && string.Equals(image.Path, badgePath, StringComparison.Ordinal);
-
-            if (label.Length == 0)
+            // Posters for everything; for movies and series also the landscape Thumb that Continue Watching / Next Up
+            // cards use. Without a Thumb, Wholphin falls back to the Backdrop (seen on the TV), so we create a badged
+            // Thumb from the Backdrop and leave the Backdrop itself (the hero background) clean.
+            var slots = item is MediaBrowser.Controller.Entities.TV.Episode ? new[] { ImageType.Primary } : new[] { ImageType.Primary, ImageType.Thumb };
+            foreach (var type in slots)
             {
-                // Switched off: put the original back.
-                if (showingBadge && entry is not null && File.Exists(entry.OriginalPath))
+                cancellationToken.ThrowIfCancellationRequested();
+                var changed = await ApplySlotAsync(item, type, label, version, index, cancellationToken).ConfigureAwait(false);
+                if (changed > 0)
                 {
-                    item.SetImage(new ItemImageInfo { Path = entry.OriginalPath, Type = type, DateModified = File.GetLastWriteTimeUtc(entry.OriginalPath) }, 0);
-                    await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
+                    badged++;
+                }
+                else if (changed < 0)
+                {
                     restored++;
                 }
 
-                TryDelete(badgePath);
-                index.Remove(key);
-                continue;
-            }
-
-            if (image is null || !image.IsLocalFile)
-            {
-                continue; // no poster yet, or not downloaded yet: next scan
-            }
-
-            string original;
-            if (showingBadge)
-            {
-                if (entry is null || !File.Exists(entry.OriginalPath))
-                {
-                    continue;
-                }
-
-                if (entry.Label == label && File.Exists(badgePath))
-                {
-                    continue; // up to date
-                }
-
-                original = entry.OriginalPath;
-            }
-            else
-            {
-                original = image.Path; // a new poster (first time, or Jellyfin replaced ours)
-                if (!File.Exists(original))
-                {
-                    continue;
-                }
-            }
-
-            if (!TryRender(original, badgePath, label, out var size))
-            {
                 if (_skiaBroken)
                 {
                     break;
                 }
-
-                continue;
             }
-
-            item.SetImage(new ItemImageInfo { Path = badgePath, Type = type, DateModified = DateTime.UtcNow, Width = size.Width, Height = size.Height }, 0);
-            await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
-            index[key] = new BadgeEntry { OriginalPath = original, Label = label };
-            badged++;
         }
 
         SaveIndex(index);
@@ -160,6 +112,94 @@ public sealed class BadgeApplier
             _logger.LogInformation("Ororo: poster badge {Action} on {Count} images.", label.Length == 0 ? "removed" : "\"" + label + "\" applied", badged + restored);
         }
     }
+
+    /// <returns>1 = badged, -1 = restored/removed, 0 = nothing to do.</returns>
+    private async Task<int> ApplySlotAsync(BaseItem item, ImageType type, string label, string version, Dictionary<string, BadgeEntry> index, CancellationToken cancellationToken)
+    {
+        var key = item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture) + (type == ImageType.Primary ? string.Empty : "-" + type.ToString().ToLowerInvariant());
+        var badgePath = Path.Combine(Folder, key + ".jpg");
+        var image = item.GetImageInfo(type, 0);
+        index.TryGetValue(key, out var entry);
+        var showingBadge = image is not null && string.Equals(image.Path, badgePath, StringComparison.Ordinal);
+
+        if (label.Length == 0)
+        {
+            var result = 0;
+            if (showingBadge && image is not null)
+            {
+                if (entry is { Created: true })
+                {
+                    // A Thumb we made from the Backdrop: take it away again (never a real one).
+                    item.RemoveImage(image);
+                    await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
+                    result = -1;
+                }
+                else if (entry is not null && File.Exists(entry.OriginalPath))
+                {
+                    item.SetImage(new ItemImageInfo { Path = entry.OriginalPath, Type = type, DateModified = File.GetLastWriteTimeUtc(entry.OriginalPath) }, 0);
+                    await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
+                    result = -1;
+                }
+            }
+
+            TryDelete(badgePath);
+            index.Remove(key);
+            return result;
+        }
+
+        // Where to draw from: the current image, our recorded original, or (for a missing Thumb) the Backdrop.
+        string? source;
+        var created = false;
+        if (image is null || (showingBadge && entry is { Created: true }))
+        {
+            if (type != ImageType.Thumb)
+            {
+                return 0;
+            }
+
+            var backdrop = item.GetImageInfo(ImageType.Backdrop, 0);
+            if (backdrop is null || !backdrop.IsLocalFile || !File.Exists(backdrop.Path))
+            {
+                return 0;
+            }
+
+            source = backdrop.Path;
+            created = true;
+        }
+        else if (showingBadge)
+        {
+            source = entry?.OriginalPath;
+        }
+        else
+        {
+            source = image.IsLocalFile ? image.Path : null; // a new or replaced image
+        }
+
+        if (source is null || !File.Exists(source))
+        {
+            return 0;
+        }
+
+        if (showingBadge && entry is not null && entry.Version == version && entry.OriginalPath == source && File.Exists(badgePath))
+        {
+            return 0; // up to date
+        }
+
+        if (!TryRender(source, badgePath, label, out var size))
+        {
+            return 0;
+        }
+
+        item.SetImage(new ItemImageInfo { Path = badgePath, Type = type, DateModified = DateTime.UtcNow, Width = size.Width, Height = size.Height }, 0);
+        await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
+        index[key] = new BadgeEntry { OriginalPath = source, Label = label, Version = version, Created = created };
+        return 1;
+    }
+
+    /// <summary>Gets the disk space used by badges, in bytes.</summary>
+    /// <returns>Bytes.</returns>
+    public long DiskUsage() =>
+        Directory.Exists(Folder) ? new DirectoryInfo(Folder).EnumerateFiles("*.jpg").Sum(f => f.Length) : 0;
 
     private bool TryRender(string original, string badgePath, string label, out (int Width, int Height) size)
     {
@@ -232,5 +272,9 @@ public sealed class BadgeApplier
         public string OriginalPath { get; set; } = string.Empty;
 
         public string Label { get; set; } = string.Empty;
+
+        public string Version { get; set; } = string.Empty;
+
+        public bool Created { get; set; }
     }
 }

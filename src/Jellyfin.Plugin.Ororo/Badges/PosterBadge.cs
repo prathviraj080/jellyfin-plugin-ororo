@@ -9,6 +9,18 @@ namespace Jellyfin.Plugin.Ororo.Badges;
 /// </summary>
 public static class PosterBadge
 {
+    /// <summary>Bump when the rendering changes: every badge is re-rendered once. 2 = downscaled output, JPEG 85.</summary>
+    public const int TemplateVersion = 2;
+
+    /// <summary>Largest output height for portrait images (posters).</summary>
+    public const int MaxPortraitHeight = 1000;
+
+    /// <summary>Largest output width for landscape images (episode stills, thumbs).</summary>
+    public const int MaxLandscapeWidth = 1280;
+
+    // One shared typeface: SKTypeface.Default is a shared instance and must never be disposed.
+    private static readonly Lazy<SKTypeface> Typeface = new(() => SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Bold) ?? SKTypeface.Default);
+
     /// <summary>Renders <paramref name="text"/> onto the image at <paramref name="inputPath"/>.</summary>
     /// <param name="inputPath">The original poster (any format Skia decodes).</param>
     /// <param name="outputPath">Where to write the badged JPEG.</param>
@@ -22,13 +34,25 @@ public static class PosterBadge
             return null;
         }
 
-        using var surface = SKSurface.Create(new SKImageInfo(original.Width, original.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        // Jellyfin resizes for clients anyway: store a moderate size, not a full-size copy (saves ~3–4× disk on a NAS).
+        var scale = original.Height >= original.Width
+            ? Math.Min(1.0, (double)MaxPortraitHeight / original.Height)
+            : Math.Min(1.0, (double)MaxLandscapeWidth / original.Width);
+        var width = Math.Max(1, (int)Math.Round(original.Width * scale));
+        var height = Math.Max(1, (int)Math.Round(original.Height * scale));
+
+        using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
         var canvas = surface.Canvas;
-        canvas.DrawBitmap(original, 0, 0);
-        Draw(canvas, original.Width, original.Height, text);
+        using (var source = SKImage.FromBitmap(original))
+        {
+            canvas.DrawImage(source, new SKRect(0, 0, width, height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        }
+
+        Draw(canvas, width, height, text);
+        canvas.Flush();
 
         using var image = surface.Snapshot();
-        using var data = image.Encode(SKEncodedImageFormat.Jpeg, 90);
+        using var data = image.Encode(SKEncodedImageFormat.Jpeg, 85);
         var tmp = outputPath + ".tmp";
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
         using (var stream = File.Create(tmp))
@@ -37,7 +61,7 @@ public static class PosterBadge
         }
 
         File.Move(tmp, outputPath, overwrite: true);
-        return (original.Width, original.Height);
+        return (width, height);
     }
 
     private static void Draw(SKCanvas canvas, int width, int height, string text)
@@ -48,7 +72,7 @@ public static class PosterBadge
         var padX = fontSize * 0.55f;
         var padY = fontSize * 0.32f;
 
-        using var typeface = SKTypeface.FromFamilyName("sans-serif", SKFontStyle.Bold) ?? SKTypeface.Default;
+        var typeface = Typeface.Value;
         using var font = new SKFont(typeface, fontSize) { Edging = SKFontEdging.Antialias, Embolden = typeface.FontStyle.Weight < 600 };
         var textWidth = font.MeasureText(text);
         font.GetFontMetrics(out var metrics);

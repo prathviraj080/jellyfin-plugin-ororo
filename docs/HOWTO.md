@@ -104,8 +104,9 @@ Press **Preview counts** to see how many titles your settings select, and how ma
 - **Mark Ororo titles** (on): Ororo titles get the studio and tag *Ororo.tv*, so you can tell them apart
   (see [E](#recognising-ororo-titles)).
 - **Poster badge** (empty = off): type a short label such as `ORORO` and press **Save**. A small label appears in the
-  top-left corner of every Ororo poster, in all apps (home rows, grids, search, Continue Watching). Clear the box and
-  save to get the original posters back.
+  top-left corner of every Ororo poster and episode image, in all apps (home rows, grids, search, Continue Watching,
+  Next Up). The first pass takes a few minutes on a small server; apps may need a restart to drop their cached images.
+  The badged images use some disk space (shown under *Status*). Clear the box and save to get the original images back.
 
 ### 4. Libraries
 - Leave **Library folder** empty. The plugin then uses its own folder inside Jellyfin's data folder.

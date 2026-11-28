@@ -54,6 +54,8 @@ docker run --rm --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg -v "$WORK/media:/ou
   -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart -shortest /out/sample.mp4
 docker run --rm --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg -v "$WORK/media:/out" "jellyfin/jellyfin:$JELLYFIN_VERSION" \
   -hide_banner -loglevel error -f lavfi -i "testsrc=size=400x600:rate=1" -frames:v 1 /out/poster.jpg
+docker run --rm --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg -v "$WORK/media:/out" "jellyfin/jellyfin:$JELLYFIN_VERSION" \
+  -hide_banner -loglevel error -f lavfi -i "smptebars=size=1920x1080:rate=1" -frames:v 1 /out/backdrop.jpg
 
 # A "local" film the user already owns: same IMDb id as fake Ororo movie 2 (tt1000002), so it must be skipped.
 cp "$WORK/media/sample.mp4" "$WORK/local/Owned Film (2002)/Owned Film (2002).mp4"
@@ -242,6 +244,10 @@ badged() {
   info "primary image: $(primary_path)"; return 1
 }
 check "poster badge is applied to Ororo posters" "badged"
+thumb_path() { api "$JF/Items/$MOVIE_ID/Images" | json '[i.get("Path","") for i in d if i["ImageType"]=="Thumb"][:1]'; }
+thumbed() { for _ in $(seq 1 30); do thumb_path | has -- "-thumb.jpg" && return 0; sleep 2; done; info "thumb: $(thumb_path)"; return 1; }
+check "a badged Thumb is made from the backdrop (landscape cards)" "thumbed"
+check "the backdrop itself stays clean" "! api '$JF/Items/$MOVIE_ID/Images' | json '[i.get(\"Path\",\"\") for i in d if i[\"ImageType\"]==\"Backdrop\"]' | has /badges/"
 check "clients get the badged poster from the image API" \
   "[[ \$(curl -s -o '$WORK/badged.jpg' -w '%{http_code} %{content_type}' '$JF/Items/$MOVIE_ID/Images/Primary?maxWidth=300&tag=badge-check') =~ ^200\ image/ ]]"
 python3 - "$WORK/config.json" <<'PY'
@@ -251,6 +257,8 @@ PY
 api -X POST "$JF/Ororo/Admin/Config" --data @"$WORK/config.json" >/dev/null
 unbadged() { for _ in $(seq 1 30); do primary_path | has -v "/badges/" && return 0; sleep 2; done; return 1; }
 check "switching the badge off restores the original poster" "unbadged"
+nothumb() { for _ in $(seq 1 30); do [[ $(curl -s -o /dev/null -w '%{http_code}' "$JF/Items/$MOVIE_ID/Images/Thumb") == 404 ]] && return 0; sleep 2; done; return 1; }
+check "…and removes the Thumb it created" "nothumb"
 
 check "favourites work on Ororo items" "api -X POST '$JF/UserFavoriteItems/$MOVIE_ID?userId=$USER_ID' | json 'd[\"IsFavorite\"]' | has True"
 

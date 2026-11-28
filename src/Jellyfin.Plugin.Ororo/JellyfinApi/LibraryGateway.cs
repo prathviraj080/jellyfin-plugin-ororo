@@ -155,6 +155,9 @@ public sealed class LibraryGateway : ILibraryGateway
     }
 
     /// <inheritdoc />
+    public long BadgeDiskUsage() => _badges?.DiskUsage() ?? 0;
+
+    /// <inheritdoc />
     public Task ApplyBadgesAsync(string root, CancellationToken cancellationToken) =>
         _badges?.ApplyAsync(root, cancellationToken) ?? Task.CompletedTask;
 

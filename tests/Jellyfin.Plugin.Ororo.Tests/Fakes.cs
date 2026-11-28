@@ -158,6 +158,8 @@ public sealed class FakeLibraries : ILibraryGateway
 
     public Task ApplyBadgesAsync(string root, CancellationToken cancellationToken) => Task.CompletedTask;
 
+    public long BadgeDiskUsage() => 0;
+
     public Task RefreshOroroLibrariesAsync(string root, CancellationToken cancellationToken)
     {
         Refreshes++;

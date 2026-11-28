@@ -29,11 +29,19 @@ public sealed class PosterBadgeTests : IDisposable
         using var result = SKBitmap.Decode(output);
         Assert.Equal(600, result.Width);
         // The pill darkens the top-left corner; the rest of the poster is untouched.
-        var corner = result.GetPixel(40, 45);
+        var corner = result.GetPixel(70, 54); // inside the pill
         var far = result.GetPixel(550, 850);
+        Assert.Equal(900, result.Height);
         Assert.True(corner.Red < 120, $"corner {corner}");
         Assert.True(far.Red > 180 && far.Green < 80, $"far {far}");
         Assert.False(File.Exists(output + ".tmp"));
+    }
+
+    [Fact]
+    public void Large_images_are_downscaled()
+    {
+        Assert.Equal((667, 1000), PosterBadge.Render(Poster(2000, 3000, SKColors.Gray), Path.Combine(_dir, "p.jpg"), "ORORO"));
+        Assert.Equal((1280, 720), PosterBadge.Render(Poster(3840, 2160, SKColors.Gray), Path.Combine(_dir, "l.jpg"), "ORORO"));
     }
 
     [Fact]

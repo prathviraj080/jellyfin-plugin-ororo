@@ -93,6 +93,10 @@ public interface ILibraryGateway
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>A task.</returns>
     Task ApplyBadgesAsync(string root, CancellationToken cancellationToken);
+
+    /// <summary>Gets the disk space used by poster badges, in bytes.</summary>
+    /// <returns>Bytes.</returns>
+    long BadgeDiskUsage();
 }
 
 /// <summary>Reads Jellyfin favourites for the "keep favourites" preset (§7.8).</summary>

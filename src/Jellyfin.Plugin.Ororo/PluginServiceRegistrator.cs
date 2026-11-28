@@ -76,6 +76,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton(_ => new PlayRateLimiter());
         serviceCollection.AddSingleton<IServerUrlProvider, ServerUrlProvider>();
         serviceCollection.AddSingleton<BadgeApplier>();
+        serviceCollection.AddHostedService<BadgeStartupService>();
         serviceCollection.AddSingleton<ILibraryGateway, LibraryGateway>();
         serviceCollection.AddSingleton<ItemLookup>();
         serviceCollection.AddSingleton<IFavoritesSource>(sp => sp.GetRequiredService<ItemLookup>());
