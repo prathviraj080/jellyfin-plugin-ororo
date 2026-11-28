@@ -8,6 +8,14 @@
         "category": "General",
         "versions": [
             {
+                "version": "0.1.2.0",
+                "changelog": "Optional poster badge (e.g. \"ORORO\") so Ororo titles stand out in every app's rows, grids and search.\n",
+                "targetAbi": "12.4.0.0",
+                "sourceUrl": "https://github.com/prathviraj080/jellyfin-plugin-ororo/releases/download/v0.1.2/ororo-tv-unofficial_0.1.2.0.zip",
+                "checksum": "977b152f7c0e7ae5ebad6802ca76495e",
+                "timestamp": "2026-11-28T17:41:47Z"
+            },
+            {
                 "version": "0.1.1.0",
                 "changelog": "Fixes parsing of the live catalogue; subtitles are fetched at playback start instead of during scans; no duplicate NFO files.\n",
                 "targetAbi": "12.4.0.0",
