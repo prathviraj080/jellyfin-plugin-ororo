@@ -4,6 +4,9 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the plugin's `MAJOR.MINOR.PATCH`.
 
 ## [Unreleased]
+### Changed
+- Documentation rewritten: a shorter README; a user guide (replaces `docs/HOWTO.md`); new configuration, troubleshooting & FAQ
+  and how-it-works pages with diagrams; a docs index; and `llms.txt` for AI assistants.
 
 ## [0.1.2] - 2026-11-28
 ### Added

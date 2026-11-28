@@ -165,7 +165,7 @@ public class TitleRef
     public string? Name { get; set; }
 }
 
-/// <summary>Plugin configuration, schema version 1. See IMPLEMENTATION_PLAN.md §7.2.</summary>
+/// <summary>Plugin configuration, schema version 1. </summary>
 public class PluginConfiguration : BasePluginConfiguration
 {
     /// <summary>The current schema version.</summary>
