@@ -170,6 +170,10 @@ public class StreamResolverTests
         Assert.True(limiter.TryAcquire(b));
         time.Now += TimeSpan.FromSeconds(61);
         Assert.True(limiter.TryAcquire(a));
+        for (var i = 0; i < 100; i++)
+        {
+            Assert.True(limiter.TryAcquire(System.Net.IPAddress.Loopback)); // Jellyfin's own pass-through
+        }
     }
 
     private sealed class ThrowingOroro : global::Ororo.Client.IOroroClient

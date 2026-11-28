@@ -2,7 +2,7 @@
 
 > **For the agent implementing this:** this document is the source of truth. Read sections 1–5 in full before writing code. Then work through **§12 Phases** in order and meet every acceptance criterion before you move on. Keep **§15 Progress log** up to date as you go. If reality contradicts this document (an API field, a Jellyfin behaviour), don't silently work around it. Record what you found in §14 Decision log, update the affected section, and then continue.
 
-Status: **planned**. Created 2026-11-28. Target: Jellyfin **12.4.0** (`Jellyfin.Controller` 12.4.0, **net10.0**).
+Status: **Phase 1 code complete, under test on the owner's server; Phase 2 in progress**. Created 2026-11-28. Target: Jellyfin **12.4.0** (`Jellyfin.Controller` 12.4.0, **net10.0**).
 
 ---
 
@@ -484,7 +484,7 @@ The only Jellyfin types in use are the ones listed in §5. Everything else sits 
    artifacts: ["Jellyfin.Plugin.Ororo.dll", "Ororo.Client.dll"]
    changelog: "…"
    ```
-4. Install by hand while developing: copy the two DLLs to `/config/plugins/Ororo.tv_0.1.0.0/` on the server, then restart the Jellyfin container.
+4. Install by hand while developing: `scripts/build-plugin.sh` makes `artifacts/Ororo.tv_<version>/` (two DLLs + `meta.json`). Copy that folder into Jellyfin's plugins folder (`/config/plugins/` on the official image, `/config/data/plugins/` on linuxserver images), then restart the Jellyfin container.
 
 ---
 
@@ -505,7 +505,7 @@ The only Jellyfin types in use are the ones listed in §5. Everything else sits 
   - `StreamResolver`: choosing quality, behaviour when cached, error mapping;
   - `OroroSubtitleProvider`: finding the ID both ways, language mapping.
 - **e2e (`tests/e2e`):**
-  - `docker compose` runs `jellyfin/jellyfin:12.4.0` with the plugin mounted, plus `fake-ororo`, which serves the fixtures and a small sample MP4 with byte ranges;
+  - `docker compose` runs `jellyfin/jellyfin:12.4` (the official image has no `12.4.0` tag) with the plugin mounted, plus `fake-ororo`, which serves the fixtures and a small sample MP4 with byte ranges;
   - `run-e2e.sh` finishes Jellyfin's setup wizard through the API, sets the plugin config, calls `CreateLibraries` and `SyncNow`, waits for the scan, then checks:
     - the item counts;
     - an unsigned play URL gets 403;
@@ -541,15 +541,15 @@ Write the answers into §14 and adjust §7 before Phase 1.
 - [ ] The test library and test endpoint are removed afterwards.
 
 ### Phase 1: a working plugin, tested on the owner's server
-1. [ ] Skeleton: solution, `Directory.Build.props`, `global.json`, analyzers, `build.yaml`, an empty plugin that loads in Jellyfin 12.4 (it shows under Dashboard → Plugins).
-2. [ ] `Ororo.Client` with full unit tests (§10).
-3. [ ] Config with schema, migrator and settings page sections 1–4 (Account, What to sync with the default preset, Playback, Libraries).
-4. [ ] `CatalogSelector` with all filters, sort orders, limit and hysteresis, plus tests.
-5. [ ] `LibraryWriter`, `Naming`, `NfoWriter`, `SafetyGuard` and `SyncEngine`, plus tests; `OroroSyncTask` daily at 03:00.
-6. [ ] `UrlSigner`, `StreamResolver` and `PlayController`, plus tests.
-7. [ ] `OroroSubtitleProvider` and `OroroExternalId`, plus tests.
-8. [ ] `OroroAdminController`: TestLogin, Preview, Status, CreateLibraries, SyncNow.
-9. [ ] `ci.yml` green: build, unit tests and the artifact.
+1. [x] Skeleton: solution, `Directory.Build.props`, `global.json`, analyzers, `build.yaml`, an empty plugin that loads in Jellyfin 12.4 (it shows under Dashboard → Plugins).
+2. [x] `Ororo.Client` with full unit tests (§10).
+3. [x] Config with schema, migrator and settings page sections 1–4 (Account, What to sync with the default preset, Playback, Libraries).
+4. [x] `CatalogSelector` with all filters, sort orders, limit and hysteresis, plus tests.
+5. [x] `LibraryWriter`, `Naming`, `NfoWriter`, `SafetyGuard` and `SyncEngine`, plus tests; `OroroSyncTask` daily at 03:00.
+6. [x] `UrlSigner`, `StreamResolver` and `PlayController`, plus tests.
+7. [x] `OroroSubtitleProvider` and `OroroExternalId`, plus tests.
+8. [x] `OroroAdminController`: TestLogin, Preview, Status, CreateLibraries, SyncNow.
+9. [ ] `ci.yml` green (written; runs once the branch is pushed): build, unit tests and the artifact.
 
 **Acceptance:**
 - installed on the owner's Jellyfin, a sync with the owner's settings (§13) creates the libraries with the expected counts;
@@ -561,11 +561,11 @@ Write the answers into §14 and adjust §7 before Phase 1.
 - the logs contain no secrets.
 
 ### Phase 2: ready for public release
-1. [ ] e2e compose test in CI (§10).
+1. [x] e2e compose test (§10): 33 checks, green locally; wired into `ci.yml`.
 2. [ ] `release.yml`, the `gh-pages` manifest and a first tagged release `v0.1.0`; installing from the repository URL works on a fresh Jellyfin container.
-3. [ ] `canary.yml`, `dependabot.yml`.
-4. [ ] Settings page sections 5–6 (Status, About), preview counts, the override search box, guard warnings.
-5. [ ] "Jellyfin favourites" preset (§7.8) and the quality cap (if P0.2 allows).
+3. [x] `canary.yml`, `dependabot.yml` (written; run once pushed).
+4. [x] Settings page sections 5–6 (Status, About), preview counts, the override search box, guard warnings.
+5. [x] "Jellyfin favourites" preset (§7.8) and the quality cap (cap needs P0.2's token check on the real API).
 6. [ ] Docs:
    - README: what it is, unofficial note, requirements, install via repository URL, quick start with screenshots, settings reference, **Privacy & transparency**, FAQ (free plans, quality, Shield upscaling, Intro Skipper set-up, troubleshooting), licence;
    - `docs/ARCHITECTURE.md` (a short version of §6–§8);
@@ -618,6 +618,19 @@ Raise the limits (for example Movies 2,500, Shows 500) once Phase 1 shows CPU, R
 | 2026-11-28 | Favourites = Jellyfin's own; no sync to Ororo | The API has no favourites endpoint; the website login has a captcha |
 | 2026-11-28 | Intro skipping through Intro Skipper first, our own provider as a fallback | Reuse what exists; markers come from audio analysis |
 | 2026-11-28 | No runtime third-party NuGet packages; Dependabot | Fewer DLL conflicts across Jellyfin upgrades; no setup needed |
+| 2026-11-28 | P0.1: the §5 interfaces match the 12.4.0 packages (checked with ilspycmd). **But** `ISubtitleProvider` is not discovered: it must be registered in DI. Subtitle providers are built before plugin instances exist, so their dependencies must not touch `Plugin.Instance` at construction (all reads are lazy) | Found in the local e2e: no subtitle fetchers listed, then a startup crash |
+| 2026-11-28 | Library refresh = validate the root non-recursively, refresh our collection folders, then `ValidateChildren` on our physical folders. Not `ProviderManager.QueueRefresh`, not `CollectionFolder.ValidateChildren` (a no-op in 12.4) | e2e: the first two found 0 items; this finds them all and still never runs a full scan |
+| 2026-11-28 | P0.6: `<uniqueid type="ororo">` **is** imported, under the key `ororo` (NFO casing, not the `IExternalId` key). Look it up case-insensitively; the subtitle provider also parses the play URL when Jellyfin hands it as `MediaPath` | e2e |
+| 2026-11-28 | P0.2 (Jellyfin side, local e2e): for `.strm` items `PlaybackInfo` says `Protocol=Http, IsRemote, SupportsDirectPlay`, `Path` = the `.strm` URL; Jellyfin probes codecs on first `PlaybackInfo` (h264/aac), not on scan; `/Videos/{id}/stream?static=true` pass-through follows our 302 and answers `Range` with 206. So redirect (not proxy) is kept. Whether Wholphin uses the URL directly or the pass-through, Direct Play on the Shield, and seeking: **pending the NAS/Shield test** | Decides §7.6.3 |
+| 2026-11-28 | Auto base URL: Jellyfin's smart URL for the admin's request (honours the published server URL), else the host the admin's browser used, else `http://localhost:{port}{base}`. Loopback and Docker-bridge (172.16/12) addresses are never used, because LAN clients can't reach them | e2e showed Auto picking the container's bridge IP; clients may play the `.strm` URL directly, so it must be LAN-reachable |
+| 2026-11-28 | Catalogue parsed with `JsonSerializer.DeserializeAsync` straight from the response stream, not `DeserializeAsyncEnumerable` | Selection needs the whole list in memory to sort; streaming the parse already avoids buffering the 5 MB body |
+| 2026-11-28 | Quality caps swap `_1080p.mp4` → `_720p.mp4` only when the token's `strm_len` stops before the file name (the signature covers the folder); otherwise HLS. Unverified on the live API | P0.2 token question, answered from the token's own fields until tested |
+| 2026-11-28 | The settings page uses `/Ororo/Admin/Config` (password masked, secret omitted, own camelCase JSON). Jellyfin's generic admin-only `/Plugins/{id}/Configuration` still returns the stored values, as for every plugin | Plan §7.2; acceptable because that endpoint is admin-only |
+| 2026-11-28 | `MaxTitlesPerRun` is split between movies and shows in proportion to their new titles; `AlwaysExclude` removes at once; a disabled kind is removed after the grace period; while the guard blocks for a catalogue drop the reference counts stay, and the settings page offers "Accept the smaller catalogue" (`POST /Ororo/Admin/AcceptCatalog`) | Plan left these open |
+| 2026-11-28 | The play rate limit (30/min per IP) exempts loopback | In pass-through mode every user's plays, seeks and ffprobe come from 127.0.0.1; signatures are still checked |
+| 2026-11-28 | Episode NFO uses `<episodenumberend>` for `"1-2"` numbers; Specials fallback numbers start after the highest real special | §7.5.2 |
+| 2026-11-28 | Test images: `jellyfin/jellyfin:12.4` (no `12.4.0` tag exists). The fake Ororo for e2e is an ASP.NET minimal API built in Docker | §10 |
+| 2026-11-28 | Live testing (owner's NAS, Wholphin on the Shield) is done by a separate tester session; the development session builds, tests locally and fixes. The development session can't use the owner's credentials | Owner's instruction |
 
 ---
 
@@ -625,3 +638,8 @@ Raise the limits (for example Movies 2,500, Shows 500) once Phase 1 shows CPU, R
 | Date | Phase/task | Result | Notes |
 |---|---|---|---|
 | 2026-11-28 | Research | Done | API mapped (§4), Jellyfin 12.4 interfaces confirmed (§5), plan written, .NET 10.0.404 installed on the owner's Mac |
+| 2026-11-28 | P0.1, P0.6, P0.2 (Jellyfin side) | Done locally | See §14. P0.2 (Wholphin side), P0.3, P0.4, P0.5 and P0.7 need the owner's server: handed to the tester session |
+| 2026-11-28 | Phase 1 tasks 1–8 | Code complete | 155 unit tests (client 42, plugin 113, incl. architecture rules). Build clean with `AnalysisMode=All` and warnings as errors |
+| 2026-11-28 | Phase 2.1 e2e | Green locally | `tests/e2e/run-e2e.sh`: 33/33 against `jellyfin/jellyfin:12.4` + fake Ororo |
+| 2026-11-28 | Build 0.1.0.0 (commit 4c0f2c2) | Sent to the tester | Installing on the NAS, testing in Wholphin; Phase 1 acceptance pending its report |
+| 2026-11-28 | Phase 2 docs, workflows | Written | README, ARCHITECTURE, CONTRIBUTING, SECURITY, CHANGELOG; ci/release/canary/dependabot. Not pushed yet: the first push and the `v0.1.0` tag wait for the owner's go-ahead |

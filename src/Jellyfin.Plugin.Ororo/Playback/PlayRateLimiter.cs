@@ -3,7 +3,10 @@ using System.Net;
 
 namespace Jellyfin.Plugin.Ororo.Playback;
 
-/// <summary>Fixed-window rate limit per remote IP: 30 requests a minute by default.</summary>
+/// <summary>
+/// Fixed-window rate limit per remote IP: 30 requests a minute by default. Loopback is exempt: those requests come from
+/// Jellyfin itself (its stream pass-through and ffprobe, for every user and every seek), and still need a valid signature.
+/// </summary>
 public sealed class PlayRateLimiter
 {
     private readonly int _limit;
@@ -27,6 +30,11 @@ public sealed class PlayRateLimiter
     /// <returns>True if allowed.</returns>
     public bool TryAcquire(IPAddress? remote)
     {
+        if (remote is not null && IPAddress.IsLoopback(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote))
+        {
+            return true;
+        }
+
         var key = remote is null ? "unknown" : (remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote).ToString();
         var now = _time.GetUtcNow();
         var allowed = false;
