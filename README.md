@@ -4,29 +4,95 @@ Watch the [Ororo.tv](https://ororo.tv) catalogue of movies and TV shows in Jelly
 
 Titles appear as normal Jellyfin libraries and stream on demand from Ororo. **Nothing is downloaded.** Continue Watching, Next Up, watched status, favourites, subtitles and intro skipping work as they do for the rest of your library.
 
-> **Status: in development.** Nothing is released yet. The design and roadmap are in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+> **Unofficial.** This project is not affiliated with, endorsed by or supported by Ororo.tv. It uses the same API as Ororo's own Kodi addon and needs a **paid** Ororo.tv account. Please respect Ororo's terms of service.
 
-> **Unofficial.** This project is not affiliated with, endorsed by or supported by Ororo.tv. It uses the same API as Ororo's own Kodi addon and needs a paid Ororo.tv account. Please respect Ororo's terms of service.
+> **Status: 0.1 (pre-release).** Tested end to end against Jellyfin 12.4 in CI. See [`CHANGELOG.md`](CHANGELOG.md).
 
-## Planned features
-- One-click setup: sign in, create the libraries, done.
-- Syncs Ororo's listing **newest first**, the same as Ororo's default, with optional filters (genre, country, year, rating, resolution, length, show status) and limits.
-- Plays Ororo's best quality (1080p) directly, without transcoding.
-- Subtitles from Ororo, fetched only when you ask for them, in every language Ororo offers.
-- Works with Jellyfin favourites, and with the [Intro Skipper](https://github.com/intro-skipper/intro-skipper) plugin for skipping intros and credits.
-- Built to keep working across Jellyfin upgrades: installs and updates from a plugin repository.
+## Requirements
+- Jellyfin **12.4** or newer (the plugin targets ABI 12.4.0.0).
+- A paid Ororo.tv account. Free plans are limited to 30 minutes a day by Ororo; the plugin tells you when Ororo refuses with "quota/plan".
+- Your Jellyfin server must be able to reach `front.ororo.tv` (or its mirror) and Ororo's streaming servers.
+
+## Install (about 2 minutes)
+1. Jellyfin → **Dashboard → Plugins → Repositories → +** and add
+   `https://prathviraj080.github.io/jellyfin-plugin-ororo/manifest.json`
+2. **Catalog → Ororo.tv (unofficial) → Install**, then restart Jellyfin.
+
+Manual install: download the zip from [Releases](https://github.com/prathviraj080/jellyfin-plugin-ororo/releases), unzip it into `<Jellyfin data>/plugins/Ororo.tv_<version>/` (for Docker images that's usually `/config/plugins/` or `/config/data/plugins/`), restart.
+
+## Quick start
+1. **Dashboard → Plugins → Ororo.tv** (the settings page).
+2. **Account:** enter your Ororo email and password, press **Test login**. You should see *Login OK*.
+3. **What to sync:** the defaults are fine: everything, newest first (Ororo's own default order), added in batches of 500 titles per night. Press **Preview counts** to see what that means.
+4. **Libraries:** press **Create libraries**. You get *Ororo Movies* and *Ororo Shows*.
+5. **Status:** press **Sync now** (or wait for the nightly sync at 03:00). Titles appear as the libraries scan.
+
+That's it. Play anything from the Ororo libraries in any Jellyfin app.
+
+## How it works
+For each selected title the plugin writes a tiny `.strm` file (a link) and an `.nfo` file (title, year, plot, IDs) into its own folder. Jellyfin treats them as normal library items. The link points back at your own Jellyfin server (`/Ororo/Play/movie/123?sig=…`). When you press play, the plugin asks Ororo for a fresh stream link and redirects the player to it. Links are signed, so only links the plugin wrote work.
+
+Metadata comes from the NFO files plus your normal providers (TMDB/IMDb IDs are included, so matching is exact).
+
+## Settings reference
+| Setting | Default | What it does |
+|---|---|---|
+| Sync movies / shows | on / on | Which kinds to sync. Switching one off removes its titles after the grace period. |
+| Sort, direction | Newest ↓ | Ororo's default listing order. Also: release year, IMDb rating, popularity, title. |
+| Limit | empty (all) | Keep only the first N titles of the sorted, filtered list. A title already synced stays while it's within 110 % of the limit, so the library doesn't churn. |
+| Filters | none | Genres (only/never), countries, year range, minimum IMDb rating, HD/SD, length range, show status, added since. |
+| Per-title overrides | none | *Always include* / *Never include*, applied after filters and outside the limit. |
+| Keep Jellyfin favourites | off | Titles any Jellyfin user has favourited stay synced even outside the limit. |
+| New titles per sync run | 500 | Spreads the first sync over several nights (updates don't count). 0 = unlimited. |
+| Quality | Best | *Best* = Ororo's 1080p MP4 (direct play everywhere). *Adaptive* = HLS. *At most 1080p/720p/480p* = a cap. |
+| Play URL base | Auto | The server address written into the links. Auto uses the address you opened the settings page with (or Jellyfin's published server URL). Use *Custom* if your apps reach Jellyfin on a different address. |
+| Ororo artwork in NFO | on | Use Ororo's poster and backdrop (TMDB images still apply if enabled). |
+| Library folder | `<Jellyfin data>/ororo` | Where the `.strm`/`.nfo` files go. Must be empty or already managed by the plugin. |
+| Block removals if the catalogue shrinks by more than | 10 % | Safety guard: if Ororo suddenly lists far fewer titles, nothing is removed until you confirm on the settings page. |
+| Keep unselected titles for | 7 days | Grace period before a title that fell out of your selection is removed. |
+
+The sync schedule is a normal Jellyfin scheduled task (**Dashboard → Scheduled Tasks → Ororo.tv → Sync Ororo.tv catalogue**), daily at 03:00 by default.
+
+### Recommended setup for a small NAS
+For a low-power box (e.g. a 2-core Celeron with a few GB of RAM), use the **Small NAS** preset: movies newest 1,000, shows newest 200, 250 new titles per night (the first sync takes about 5 nights). In both Ororo libraries keep real-time monitoring off (the plugin does this) and enable the NFO reader and TMDB. Raise the limits once you've seen CPU, RAM and scan times are comfortable.
 
 ## Privacy & transparency
 - **No telemetry. No analytics. No crash reporting. No third-party services.**
-- The plugin only contacts **Ororo.tv's own servers**: the API (`front.ororo.tv`, `front.ororo-mirror.tv`) and Ororo's streaming and image servers. It does this to list titles, get stream links when you press play, and fetch subtitles you ask for. Your Jellyfin server's usual metadata providers (e.g. TMDB) keep working as you've configured them.
+- The plugin only contacts **Ororo.tv's own servers**: the API (`front.ororo.tv`, `front.ororo-mirror.tv`) and Ororo's streaming and image servers. It does this to list titles, get stream links when you press play, and fetch subtitles you ask for. Your Jellyfin server's usual metadata providers (e.g. TMDB) keep working as you've configured them. The User-Agent identifies the plugin and links to this repository.
+- It's polite: at most 2 requests to Ororo at a time, with backoff when Ororo is busy.
 - **What is stored, and where:**
-  - your Ororo email and password, in Jellyfin's plugin settings on your own server;
-  - a sync-state file;
-  - small `.strm`/`.nfo` placeholder files in Jellyfin's data folder.
+  - your Ororo email and password, in Jellyfin's plugin settings on your own server (never shown again on the settings page, never logged);
+  - a sync-state file (`SyncState.json`) in the plugin's data folder;
+  - small `.strm`/`.nfo` placeholder files in the library folder.
 
   Nothing is sent anywhere else.
-- Passwords and stream tokens are never written to logs.
+- Passwords, Ororo stream tokens and signed links are never written to logs.
+- The plugin only ever deletes `.strm`/`.nfo` files it created, inside a folder marked `.ororo-managed`.
 - The source is open under GPL-3.0, so you can check all of this yourself.
+
+## FAQ
+**Does it work with a free Ororo plan?** Ororo limits free plans to 30 minutes a day and the API answers *402* after that. The plugin reports it but doesn't get around it. Use a paid plan.
+
+**What quality do I get?** Ororo's best: 1080p H.264 with stereo AAC (no 4K, HDR or 5.1 on Ororo). It direct-plays on every common device; no transcoding on your server.
+
+**Can I get more than 1080p?** Upscale on the device. On an **NVIDIA Shield**: Settings → Device Preferences → Display & Sound → **AI-enhanced upscaling**. It upscales 720p/1080p to 4K for content up to 30 fps, which covers Ororo's 23.976 fps films.
+
+**Skip intro?** Install the [Intro Skipper](https://github.com/intro-skipper/intro-skipper) plugin (repository `https://intro-skipper.org/manifest.json`) and enable it for the *Ororo Shows* library.
+
+**Subtitles?** Ororo's subtitles (about 10 languages for movies, 7 for episodes) appear in Jellyfin's subtitle search as *Ororo.tv*. *Create libraries* puts Ororo first in both libraries' subtitle download order, so other providers (e.g. OpenSubtitles) are only used when Ororo has nothing.
+
+**Will the Ororo titles crowd my home screen?** They're normal libraries. To keep them off the home screen, open your user's **Settings → Home** and untick *Show on home screen* for the Ororo libraries, or hide their *Latest* rows.
+
+**Troubleshooting**
+- *Ororo login failed*: check email/password and press Test login.
+- *Nothing plays, or plays only on some devices*: look at **Play URL base** on the settings page. Every app must be able to reach that address. If your apps reach Jellyfin on a different address (reverse proxy, VPN), set it to **Custom**. Changing it rewrites all links on the next sync.
+- *Removals blocked by the safety guard*: Ororo's catalogue shrank sharply. If that's real, press **Accept the smaller catalogue** on the settings page.
+- Logs: Dashboard → Logs, lines from `Jellyfin.Plugin.Ororo`. One summary per sync: `Ororo sync: +added ~updated -removed (errors) in Ns`.
+
+**Uninstall:** delete the two Ororo libraries, uninstall the plugin, and delete the library folder (`<Jellyfin data>/ororo`).
+
+## Development
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Build with `dotnet build -c Release`, test with `dotnet test`, run the end-to-end test with `tests/e2e/run-e2e.sh` (needs Docker).
 
 ## License
 [GPL-3.0](LICENSE)

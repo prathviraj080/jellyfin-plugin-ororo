@@ -1,0 +1,25 @@
+# e2e test: Jellyfin with the plugin mounted, plus a fake Ororo API. Run with ./run-e2e.sh.
+name: ororo-e2e
+services:
+  fake-ororo:
+    build: ./fake-ororo
+    environment:
+      SAMPLE_MP4: /media/sample.mp4
+      PUBLIC_BASE: http://fake-ororo:8080
+    volumes:
+      - ./.work/media:/media:ro
+    ports:
+      - "127.0.0.1:${FAKE_PORT:-18098}:8080"
+
+  jellyfin:
+    image: jellyfin/jellyfin:${JELLYFIN_VERSION:-12.4}
+    depends_on:
+      - fake-ororo
+    environment:
+      # Test-only: point the plugin at the fake API instead of Ororo.
+      JELLYFIN_PLUGIN_ORORO_API_BASE: http://fake-ororo:8080/api/v2
+    volumes:
+      - ./.work/config:/config
+      - ./.work/cache:/cache
+    ports:
+      - "127.0.0.1:${JELLYFIN_PORT:-18096}:8096"

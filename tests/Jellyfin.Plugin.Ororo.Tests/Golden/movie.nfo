@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<movie>
+  <title>The Example Bros. Movie</title>
+  <year>2023</year>
+  <plot>Plumbers &amp; &lt;friends&gt; save the day.</plot>
+  <rating>7.0</rating>
+  <genre>Animation</genre>
+  <genre>Family</genre>
+  <country>JP</country>
+  <country>US</country>
+  <runtime>92</runtime>
+  <uniqueid type="imdb" default="true">tt6718170</uniqueid>
+  <uniqueid type="ororo">movie-7578</uniqueid>
+  <thumb aspect="poster">https://front.ororo.tv/uploads/movie/poster/7578/p.jpg</thumb>
+  <fanart>
+    <thumb>https://uploads.ororo-mirror.tv/uploads/movie/backdrop/7578/b.jpg</thumb>
+  </fanart>
+</movie>

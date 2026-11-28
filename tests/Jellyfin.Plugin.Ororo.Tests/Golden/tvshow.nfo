@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<tvshow>
+  <title>The Loudest Example</title>
+  <year>2019</year>
+  <plot>A drama.</plot>
+  <rating>7.2</rating>
+  <genre>Drama</genre>
+  <country>US</country>
+  <runtime>55</runtime>
+  <status>Continuing</status>
+  <uniqueid type="tmdb" default="true">80443</uniqueid>
+  <uniqueid type="imdb">tt6914642</uniqueid>
+  <uniqueid type="ororo">show-1713</uniqueid>
+  <thumb aspect="poster">https://front.ororo.tv/uploads/show/poster/1713/p.jpg</thumb>
+  <fanart>
+    <thumb>https://front.ororo.tv/uploads/show/backdrop/1713/b.jpg</thumb>
+  </fanart>
+</tvshow>

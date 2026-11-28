@@ -1,0 +1,62 @@
+{
+ "shows": [
+  {
+   "id": 1713,
+   "name": "The Loudest Example",
+   "slug": "the-loudest-example",
+   "ended": false,
+   "user_popularity": 2,
+   "tmdb_id": "80443",
+   "kinopoisk_id": "",
+   "myshows_id": 61513,
+   "newest_video": 1565502491,
+   "imdb_id": "6914642",
+   "imdb_rating": 7.2,
+   "year": "2019",
+   "desc": "A drama.",
+   "array_genres": [
+    "Drama"
+   ],
+   "array_countries": [
+    "US"
+   ],
+   "resolution": "HD",
+   "length": 55,
+   "updated_at": 1791513333,
+   "poster_thumb": "https://front.ororo.tv/uploads/show/poster/1713/p.jpg",
+   "backdrop_url": "https://front.ororo.tv/uploads/show/backdrop/1713/b.jpg"
+  },
+  {
+   "id": 42,
+   "name": "Ended Comedy",
+   "ended": true,
+   "user_popularity": "5",
+   "tmdb_id": "",
+   "imdb_id": "",
+   "year": "2005",
+   "array_genres": [
+    "Comedy"
+   ],
+   "array_countries": [
+    "GB"
+   ],
+   "resolution": "SD",
+   "length": 22,
+   "updated_at": 1500000000
+  },
+  {
+   "id": 43,
+   "name": "Fresh Show",
+   "ended": "false",
+   "tmdb_id": "999",
+   "year": "2026",
+   "array_genres": [
+    "Sci-Fi"
+   ],
+   "resolution": "HD",
+   "length": 45,
+   "updated_at": 1700000000,
+   "newest_video": 1795000000
+  }
+ ]
+}

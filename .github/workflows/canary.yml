@@ -1,0 +1,31 @@
+name: Canary
+# Nightly: build and e2e-test against Jellyfin's unstable image, open an issue when it breaks.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build and unit-test
+        run: dotnet test -c Release
+      - name: e2e against jellyfin/jellyfin:unstable
+        env:
+          JELLYFIN_VERSION: unstable
+        run: tests/e2e/run-e2e.sh
+      - name: Open an issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Canary failed against jellyfin:unstable ($(date -u +%F))"
+          gh issue list --state open --search "Canary failed in:title" --json number | grep -q number \
+            || gh issue create --title "$title" --body "The nightly canary failed: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"

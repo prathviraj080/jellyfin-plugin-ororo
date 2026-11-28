@@ -1,0 +1,79 @@
+{
+ "movies": [
+  {
+   "id": 7578,
+   "name": "The Example Bros. Movie",
+   "imdb_id": "6718170",
+   "imdb_rating": 7.0,
+   "year": "2023",
+   "desc": "Plumbers & <friends> save the day.",
+   "backdrop_url": "https://uploads.ororo-mirror.tv/uploads/movie/backdrop/7578/b.jpg",
+   "array_genres": [
+    "Animation",
+    "Family"
+   ],
+   "array_countries": [
+    "JP",
+    "US"
+   ],
+   "resolution": "HD",
+   "length": 92,
+   "updated_at": 1794834049,
+   "poster_thumb": "https://front.ororo.tv/uploads/movie/poster/7578/p.jpg"
+  },
+  {
+   "id": 100,
+   "name": "Untitled: Part 2/3?",
+   "imdb_id": "",
+   "imdb_rating": "6.1",
+   "year": "",
+   "desc": null,
+   "array_genres": [
+    "Drama"
+   ],
+   "array_countries": [],
+   "resolution": "SD",
+   "length": "105",
+   "updated_at": "1700000000",
+   "poster_thumb": "",
+   "some_new_field": {
+    "x": 1
+   }
+  },
+  {
+   "id": "200",
+   "name": "Old Classic",
+   "imdb_id": "123",
+   "imdb_rating": 8.4,
+   "year": "1950",
+   "resolution": "HD",
+   "length": 80,
+   "updated_at": 1600000000,
+   "array_genres": [
+    "Drama",
+    "Romance"
+   ],
+   "array_countries": [
+    "GB"
+   ]
+  },
+  {
+   "id": 300,
+   "name": "Mystery Night",
+   "imdb_id": "7654321",
+   "year": "2019",
+   "resolution": "HD",
+   "length": 120,
+   "updated_at": 1794834049,
+   "array_genres": [
+    "Thriller"
+   ],
+   "array_countries": [
+    "US"
+   ]
+  },
+  {
+   "name": "No id, must be dropped"
+  }
+ ]
+}
