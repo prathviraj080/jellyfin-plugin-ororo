@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows
   (the backdrop itself stays clean), so Ororo titles stand out in Continue Watching and Next Up as well.
   Badges are stored downscaled (posters ≤1000 px high, landscape ≤1280 px wide); the Status section shows their disk use.
   A badge pass also runs shortly after Jellyfin starts and on every Save, so upgrades apply without waiting for a sync.
+  Note: the first start with the badge on renders every image once; on a small NAS (~2,000 images) that takes
+  about 15–20 minutes in the background, using ~270 MB.
 ### Changed
 - Shorter Quality/Delivery option labels on the settings page (the details moved to the description).
 

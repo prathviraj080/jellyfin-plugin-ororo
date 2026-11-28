@@ -172,8 +172,10 @@ On a show's page the studio line starts with **Ororo.tv**:
 
 ![Show page with the Ororo.tv studio](images/wholphin-show-studio.png)
 
-Wholphin doesn't show studios on movie pages. For a label you can see everywhere, including on movies, home rows and
-search, turn on the **Poster badge** (see [Playback](#3-playback)). In Jellyfin's web app you can
+Wholphin doesn't show studios on movie pages. For a label you can see everywhere, including on movies, home rows,
+search, Continue Watching and Next Up, turn on the **Poster badge** (see [Playback](#3-playback)):
+
+<img src="images/wholphin-continue-watching.png" alt="Continue Watching card with the ORORO badge" width="420"> In Jellyfin's web app you can
 also filter by the tag *Ororo.tv*, and hide Ororo from a user with **Dashboard → Users → (user) → Parental control →
 Block items with tags → Ororo.tv**.
 
