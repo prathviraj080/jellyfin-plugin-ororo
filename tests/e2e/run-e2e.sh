@@ -37,7 +37,7 @@ trap cleanup EXIT
 echo "== Build plugin"
 "${COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true   # a kept container would hold stale bind mounts
 rm -rf "$WORK"
-mkdir -p "$WORK/media" "$WORK/cache" "$WORK/config/plugins/Ororo.tv_0.1.0.0"
+mkdir -p "$WORK/media" "$WORK/cache" "$WORK/local/Owned Film (2002)" "$WORK/config/plugins/Ororo.tv_0.1.0.0"
 dotnet publish "$ROOT/src/Jellyfin.Plugin.Ororo/Jellyfin.Plugin.Ororo.csproj" -c Release -o "$WORK/publish" --nologo -v quiet
 cp "$WORK/publish/Jellyfin.Plugin.Ororo.dll" "$WORK/publish/Ororo.Client.dll" "$WORK/config/plugins/Ororo.tv_0.1.0.0/"
 cat > "$WORK/config/plugins/Ororo.tv_0.1.0.0/meta.json" <<JSON
@@ -50,6 +50,13 @@ echo "== Sample MP4 (H.264/AAC, 20 s) via jellyfin-ffmpeg"
 docker run --rm --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg -v "$WORK/media:/out" "jellyfin/jellyfin:$JELLYFIN_VERSION" \
   -hide_banner -loglevel error -f lavfi -i "testsrc=duration=20:size=640x360:rate=24" -f lavfi -i "sine=frequency=440:duration=20" \
   -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart -shortest /out/sample.mp4
+
+# A "local" film the user already owns: same IMDb id as fake Ororo movie 2 (tt1000002), so it must be skipped.
+cp "$WORK/media/sample.mp4" "$WORK/local/Owned Film (2002)/Owned Film (2002).mp4"
+cat > "$WORK/local/Owned Film (2002)/Owned Film (2002).nfo" <<XML
+<?xml version="1.0" encoding="utf-8"?>
+<movie><title>Owned Film</title><year>2002</year><uniqueid type="imdb" default="true">tt1000002</uniqueid></movie>
+XML
 
 echo "== Start containers"
 "${COMPOSE[@]}" up -d --build --quiet-pull >/dev/null
@@ -77,29 +84,6 @@ AUTH="Authorization: MediaBrowser Token=\"$TOKEN\""
 api()  { curl -fsS -H "$AUTH" -H 'Content-Type: application/json' "$@"; }
 json() { python3 -c "import sys,json;d=json.load(sys.stdin);print($1)"; }
 USER_ID="$(api "$JF/Users/Me" | json 'd["Id"]')"
-
-echo "== Checks"
-check "plugin is loaded and active" \
-  "api '$JF/Plugins' | json 'any(p[\"Id\"].replace(\"-\",\"\")==\"e60dfb0eaca0441ca662c202436bfd22\" and p[\"Status\"]==\"Active\" for p in d)' | grep -q True"
-check "settings page is served" "api '$JF/web/ConfigurationPage?name=Ororo' | grep -q OroroConfigPage"
-check "settings script is served" "api '$JF/web/ConfigurationPage?name=ororo.js' | grep -q 'export default function'"
-check "admin API refuses anonymous callers" "[[ \$(curl -s -o /dev/null -w '%{http_code}' '$JF/Ororo/Admin/Status') == 401 ]]"
-
-info "Auto base URL as detected from this request: $(api "$JF/Ororo/Admin/Status" | json 'd["autoBaseUrl"]')"
-api "$JF/Ororo/Admin/Config" | python3 -c "
-import sys, json
-c = json.load(sys.stdin)
-c.update(username='$ORORO_USER', password='$ORORO_PASS', baseUrlMode='Custom', customBaseUrl='http://localhost:8096')
-print(json.dumps(c))" > "$WORK/config.json"
-check "config saves" "api -X POST '$JF/Ororo/Admin/Config' --data @'$WORK/config.json' | json 'd[\"password\"]' | grep -qx '\*\*\*'"
-check "config never echoes the password or secret" \
-  "! api '$JF/Ororo/Admin/Config' | grep -q -e '$ORORO_PASS' -e '\"signingSecret\":\"[A-Za-z0-9+/]'"
-check "test login works" "api -X POST '$JF/Ororo/Admin/TestLogin' -d '{}' | json 'd[\"ok\"]' | grep -q True"
-check "wrong login is reported" \
-  "api -X POST '$JF/Ororo/Admin/TestLogin' -d '{\"username\":\"$ORORO_USER\",\"password\":\"wrong\"}' | json 'd[\"status\"]' | grep -q AuthFailed"
-check "preview counts" "api '$JF/Ororo/Admin/Preview' | json 'd[\"movies\"][\"selected\"]==12 and d[\"shows\"][\"selected\"]==3' | grep -q True"
-check "create libraries" "api -X POST '$JF/Ororo/Admin/CreateLibraries' | json 'len(d[\"created\"])' | grep -qx 2"
-
 wait_sync() {
   local before="$1"
   for _ in $(seq 1 90); do
@@ -122,10 +106,36 @@ wait_items() {
   return 1
 }
 
+
+echo "== Checks"
+check "plugin is loaded and active" \
+  "api '$JF/Plugins' | json 'any(p[\"Id\"].replace(\"-\",\"\")==\"e60dfb0eaca0441ca662c202436bfd22\" and p[\"Status\"]==\"Active\" for p in d)' | grep -q True"
+check "settings page is served" "api '$JF/web/ConfigurationPage?name=Ororo' | grep -q OroroConfigPage"
+check "settings script is served" "api '$JF/web/ConfigurationPage?name=ororo.js' | grep -q 'export default function'"
+check "admin API refuses anonymous callers" "[[ \$(curl -s -o /dev/null -w '%{http_code}' '$JF/Ororo/Admin/Status') == 401 ]]"
+
+api -X POST "$JF/Library/VirtualFolders?name=Local%20Movies&collectionType=movies&paths=%2Fmedia-local&refreshLibrary=true" -d '{"LibraryOptions":{}}' >/dev/null
+check "local library with an owned film is scanned" "[[ \$(wait_items Movie 1) -ge 1 ]]"
+info "Auto base URL as detected from this request: $(api "$JF/Ororo/Admin/Status" | json 'd["autoBaseUrl"]')"
+api "$JF/Ororo/Admin/Config" | python3 -c "
+import sys, json
+c = json.load(sys.stdin)
+c.update(username='$ORORO_USER', password='$ORORO_PASS', baseUrlMode='Custom', customBaseUrl='http://localhost:8096')
+print(json.dumps(c))" > "$WORK/config.json"
+check "config saves" "api -X POST '$JF/Ororo/Admin/Config' --data @'$WORK/config.json' | json 'd[\"password\"]' | grep -qx '\*\*\*'"
+check "config never echoes the password or secret" \
+  "! api '$JF/Ororo/Admin/Config' | grep -q -e '$ORORO_PASS' -e '\"signingSecret\":\"[A-Za-z0-9+/]'"
+check "test login works" "api -X POST '$JF/Ororo/Admin/TestLogin' -d '{}' | json 'd[\"ok\"]' | grep -q True"
+check "wrong login is reported" \
+  "api -X POST '$JF/Ororo/Admin/TestLogin' -d '{\"username\":\"$ORORO_USER\",\"password\":\"wrong\"}' | json 'd[\"status\"]' | grep -q AuthFailed"
+check "preview counts (one owned film skipped)" "api '$JF/Ororo/Admin/Preview' | json 'd[\"movies\"][\"selected\"]==11 and d[\"movies\"][\"owned\"]==1 and d[\"shows\"][\"selected\"]==3' | grep -q True"
+check "create libraries" "api -X POST '$JF/Ororo/Admin/CreateLibraries' | json 'len(d[\"created\"])' | grep -qx 2"
+
 api -X POST "$JF/Ororo/Admin/SyncNow" >/dev/null
 check "first sync completes" "wait_sync 0"
 api "$JF/Ororo/Admin/Status" | json 'd["history"][0]' | sed 's/^/        /'
-check "12 movies in Jellyfin" "[[ \$(wait_items Movie 12) -eq 12 ]]"
+check "11 Ororo movies + 1 local movie in Jellyfin" "[[ \$(wait_items Movie 12) -eq 12 ]]"
+check "the owned film was not synced from Ororo" "[[ ! -e \$(ls -d '$WORK'/config/data/ororo/Movies/'E2E Movie 2 '* 2>/dev/null || echo /nonexistent) ]]"
 check "3 shows in Jellyfin" "[[ \$(wait_items Series 3) -eq 3 ]]"
 check "9 episodes in Jellyfin" "[[ \$(wait_items Episode 9) -eq 9 ]]"
 
@@ -137,6 +147,8 @@ MOVIE_ID="$(api "$JF/Items?Recursive=true&IncludeItemTypes=Movie&SearchTerm=E2E%
 MOVIE="$(api "$JF/Users/$USER_ID/Items/$MOVIE_ID")"
 check "NFO uniqueid becomes the Ororo provider id (P0.6)" "echo '$MOVIE' | json '{k.lower(): v for k, v in d[\"ProviderIds\"].items()}.get(\"ororo\")' | grep -qx 'movie-1003'"
 check "IMDb id imported from NFO" "echo '$MOVIE' | json 'd[\"ProviderIds\"].get(\"Imdb\")' | grep -qx 'tt1000003'"
+check "Ororo titles carry the Ororo.tv studio and tag" \
+  "echo '$MOVIE' | json '[s[\"Name\"] for s in d.get(\"Studios\", [])][:1]==[\"Ororo.tv\"] and \"Ororo.tv\" in d.get(\"Tags\", [])' | grep -q True"
 
 STRM="$(find "$WORK/config/data/ororo/Movies" -name '*.strm' | head -1)"
 PLAY_URL="$(cat "$STRM")"
@@ -181,6 +193,18 @@ c = json.load(sys.stdin)['Configuration']
 c.update(SubtitleLanguagePreference='eng', SubtitleMode='Always')
 print(json.dumps(c))" > "$WORK/userconfig.json"
 api -X POST "$JF/Users/Configuration?userId=$USER_ID" --data @"$WORK/userconfig.json" >/dev/null
+PREFETCH_ID="$(api "$JF/Items?Recursive=true&IncludeItemTypes=Movie&SearchTerm=E2E%20Movie%207" | json 'd["Items"][0]["Id"]')"
+api "$JF/Users/$USER_ID/Items/$PREFETCH_ID" >/dev/null   # opening the detail page
+prefetched() {
+  for _ in $(seq 1 15); do
+    api "$JF/Users/$USER_ID/Items/$PREFETCH_ID" | json 'any(s["Type"]=="Subtitle" and s.get("Language")=="eng" for s in d.get("MediaStreams", []))' | grep -q True && return 0
+    sleep 1
+  done
+  return 1
+}
+check "opening a detail page prefetches the subtitle (before any PlaybackInfo)" "prefetched"
+for _ in 1 2 3; do api "$JF/Users/$USER_ID/Items/$PREFETCH_ID" >/dev/null; done; sleep 2
+check "repeated detail-page loads fetch it only once" "[[ \$(find '$WORK/config/metadata' -name 'E2E Movie 7*.vtt' | wc -l | tr -d ' ') -eq 1 ]]"
 AUTO_ID="$(api "$JF/Items?Recursive=true&IncludeItemTypes=Movie&SearchTerm=E2E%20Movie%205" | json 'd["Items"][0]["Id"]')"
 check "subtitle is added at playback start (first PlaybackInfo)" \
   "api -X POST '$JF/Items/$AUTO_ID/PlaybackInfo?UserId=$USER_ID' -d '{}' | json 'any(s[\"Type\"]==\"Subtitle\" and s.get(\"Language\")==\"eng\" for s in d[\"MediaSources\"][0][\"MediaStreams\"])' | grep -q True"
@@ -203,7 +227,7 @@ api -X POST "$JF/Ororo/Admin/SyncNow" >/dev/null
 check "third sync completes" "wait_sync 2"
 check "50% smaller catalogue is blocked by the guard" \
   "api '$JF/Ororo/Admin/Status' | json 'd[\"history\"][0][\"removed\"]==0 and \"shrank\" in (d[\"history\"][0][\"guardBlock\"] or \"\")' | grep -q True"
-check "files are still there" "[[ \$(find '$WORK/config/data/ororo/Movies' -name '*.strm' | wc -l | tr -d ' ') -eq 12 ]]"
+check "files are still there" "[[ \$(find '$WORK/config/data/ororo/Movies' -name '*.strm' | wc -l | tr -d ' ') -eq 11 ]]"
 
 "${COMPOSE[@]}" logs jellyfin > "$WORK/jellyfin-stdout.log" 2>&1
 cat "$WORK/config/log/"*.log >> "$WORK/jellyfin-stdout.log" 2>/dev/null || true

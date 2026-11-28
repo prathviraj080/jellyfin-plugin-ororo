@@ -95,6 +95,7 @@
                     </div>
                 </div>
                 <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" id="OroroKeepFavorites" /><span>Keep titles a Jellyfin user has favourited, even outside the limit</span></label>
+                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" id="OroroSkipOwned" /><span>Skip titles I already have in my other libraries (matched by IMDb/TMDB id)</span></label>
 
                 <details>
                     <summary>Per-title overrides</summary>
@@ -133,6 +134,7 @@
                 </div>
                 <div class="fieldDescription" id="OroroAutoUrl"></div>
                 <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" id="OroroArtwork" /><span>Use Ororo's posters and backdrops in NFO files</span></label>
+                <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" id="OroroMark" /><span>Mark Ororo titles: studio and tag "Ororo.tv" (shown on detail pages; usable to filter, or to hide Ororo from a user via blocked tags)</span></label>
 
                 <!-- 4. Libraries -->
                 <h3 class="sectionTitle ororo-section">4. Libraries</h3>

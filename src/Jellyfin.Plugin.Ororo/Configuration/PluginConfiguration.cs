@@ -201,6 +201,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether titles a Jellyfin user has favourited stay synced (Phase 2 preset).</summary>
     public bool KeepJellyfinFavorites { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether titles already in the user's other libraries are skipped (IMDb/TMDB match).</summary>
+    public bool SkipOwnedTitles { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether NFOs mark titles with the studio and tag "Ororo.tv".</summary>
+    public bool MarkOroroTitles { get; set; } = true;
+
     /// <summary>Gets or sets the maximum number of new titles per run; 0 = unlimited.</summary>
     public int MaxTitlesPerRun { get; set; } = 500;
 

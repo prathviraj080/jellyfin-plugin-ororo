@@ -76,7 +76,9 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton(_ => new PlayRateLimiter());
         serviceCollection.AddSingleton<IServerUrlProvider, ServerUrlProvider>();
         serviceCollection.AddSingleton<ILibraryGateway, LibraryGateway>();
-        serviceCollection.AddSingleton<IFavoritesSource, ItemLookup>();
+        serviceCollection.AddSingleton<ItemLookup>();
+        serviceCollection.AddSingleton<IFavoritesSource>(sp => sp.GetRequiredService<ItemLookup>());
+        serviceCollection.AddSingleton<IOwnedTitlesSource>(sp => sp.GetRequiredService<ItemLookup>());
         serviceCollection.AddSingleton<ISyncTrigger, SyncTrigger>();
         serviceCollection.AddSingleton(sp => new SyncEngine(
             sp.GetRequiredService<IOroroClient>(),
@@ -87,7 +89,9 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
             sp.GetRequiredService<ILibraryGateway>(),
             sp.GetRequiredService<IFavoritesSource>(),
             sp.GetRequiredService<CatalogCache>(),
-            sp.GetRequiredService<ILogger<SyncEngine>>()));
+            sp.GetRequiredService<ILogger<SyncEngine>>(),
+            TimeProvider.System,
+            sp.GetRequiredService<IOwnedTitlesSource>()));
         serviceCollection.AddSingleton<ISubtitleProvider, OroroSubtitleProvider>();
 
         // Subtitles at playback start (not during scans): a filter on /Items/{id}/PlaybackInfo.

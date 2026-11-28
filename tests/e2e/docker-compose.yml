@@ -21,5 +21,6 @@ services:
     volumes:
       - ./.work/config:/config
       - ./.work/cache:/cache
+      - ./.work/local:/media-local:ro
     ports:
       - "127.0.0.1:${JELLYFIN_PORT:-18096}:8096"

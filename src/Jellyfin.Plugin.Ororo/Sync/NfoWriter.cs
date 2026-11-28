@@ -22,10 +22,17 @@ public static class NfoWriter
     /// <param name="movie">The movie.</param>
     /// <param name="artwork">Whether to link Ororo's artwork.</param>
     /// <returns>UTF-8 bytes.</returns>
-    public static byte[] Movie(CatalogItem movie, bool artwork) => Render(w =>
+    public static byte[] Movie(CatalogItem movie, bool artwork) => Movie(movie, artwork, mark: false);
+
+    /// <summary>Renders <c>movie.nfo</c>.</summary>
+    /// <param name="movie">The movie.</param>
+    /// <param name="artwork">Whether to link Ororo's artwork.</param>
+    /// <param name="mark">Whether to add the "Ororo.tv" studio and tag.</param>
+    /// <returns>UTF-8 bytes.</returns>
+    public static byte[] Movie(CatalogItem movie, bool artwork, bool mark) => Render(w =>
     {
         w.WriteStartElement("movie");
-        WriteCommon(w, movie);
+        WriteCommon(w, movie, mark);
         if (movie.ImdbTag is { } imdb)
         {
             UniqueId(w, "imdb", imdb, isDefault: true);
@@ -45,10 +52,17 @@ public static class NfoWriter
     /// <param name="show">The show.</param>
     /// <param name="artwork">Whether to link Ororo's artwork.</param>
     /// <returns>UTF-8 bytes.</returns>
-    public static byte[] Show(Show show, bool artwork) => Render(w =>
+    public static byte[] Show(Show show, bool artwork) => Show(show, artwork, mark: false);
+
+    /// <summary>Renders <c>tvshow.nfo</c>.</summary>
+    /// <param name="show">The show.</param>
+    /// <param name="artwork">Whether to link Ororo's artwork.</param>
+    /// <param name="mark">Whether to add the "Ororo.tv" studio and tag.</param>
+    /// <returns>UTF-8 bytes.</returns>
+    public static byte[] Show(Show show, bool artwork, bool mark) => Render(w =>
     {
         w.WriteStartElement("tvshow");
-        WriteCommon(w, show);
+        WriteCommon(w, show, mark);
         if (show.Ended is { } ended)
         {
             Element(w, "status", ended ? "Ended" : "Continuing");
@@ -144,7 +158,10 @@ public static class NfoWriter
         return sb.ToString();
     }
 
-    private static void WriteCommon(XmlWriter w, CatalogItem item)
+    /// <summary>The studio and tag that mark Ororo titles in every client.</summary>
+    public const string SourceMark = "Ororo.tv";
+
+    private static void WriteCommon(XmlWriter w, CatalogItem item, bool mark)
     {
         Element(w, "title", item.Name);
         if (item.YearNumber is { } year)
@@ -171,6 +188,13 @@ public static class NfoWriter
         if (item.Length is > 0 and { } length)
         {
             Element(w, "runtime", length.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (mark)
+        {
+            // First studio, so detail pages read "Ororo.tv, …"; the tag allows filtering and per-user blocking.
+            Element(w, "studio", SourceMark);
+            Element(w, "tag", SourceMark);
         }
     }
 

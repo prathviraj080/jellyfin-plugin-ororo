@@ -29,6 +29,15 @@ Manual install: download the zip from [Releases](https://github.com/prathviraj08
 
 That's it. Play anything from the Ororo libraries in any Jellyfin app.
 
+> **Restart your apps once** after *Create libraries* (e.g. Wholphin: force stop and reopen) so the new libraries appear in their menus.
+>
+> **The first scan takes a while on a small server.** Jellyfin fills in each show's metadata one by one; until a show is done it may only appear in search. Later syncs only add what's new.
+
+### Wholphin tips (Android TV)
+- *Ororo Movies* and *Ororo Shows* appear in the side menu after an app restart. Settings → Navigation lets you reorder them or move them under *More*.
+- Home rows are set on the device: Settings → Home → add *Recently added in Ororo Movies* / *Ororo Shows*.
+- Ororo titles show **Ororo.tv** as the first studio on their detail page.
+
 ## How it works
 For each selected title the plugin writes a tiny `.strm` file (a link) and an `.nfo` file (title, year, plot, IDs) into its own folder. Jellyfin treats them as normal library items. The link points back at your own Jellyfin server (`/Ororo/Play/movie/123?sig=…`). When you press play, the plugin asks Ororo for a fresh stream link and redirects the player to it. Links are signed, so only links the plugin wrote work.
 
@@ -42,11 +51,13 @@ Metadata comes from the NFO files plus your normal providers (TMDB/IMDb IDs are 
 | Limit | empty (all) | Keep only the first N titles of the sorted, filtered list. A title already synced stays while it's within 110 % of the limit, so the library doesn't churn. |
 | Filters | none | Genres (only/never), countries, year range, minimum IMDb rating, HD/SD, length range, show status, added since. |
 | Per-title overrides | none | *Always include* / *Never include*, applied after filters and outside the limit. |
+| Skip titles I already have | on | Titles already in your other Jellyfin libraries (same IMDb or TMDB id) aren't synced, so nothing shows up twice. *Always include* still wins. |
 | Keep Jellyfin favourites | off | Titles any Jellyfin user has favourited stay synced even outside the limit. |
 | New titles per sync run | 500 | Spreads the first sync over several nights (updates don't count). 0 = unlimited. |
 | Quality | Best | *Best* = Ororo's 1080p MP4 (direct play everywhere). *Adaptive* = HLS. *At most 1080p/720p/480p* = a cap. |
 | Delivery | Auto | How a play reaches Ororo. *Stream through Jellyfin* works with every app (Jellyfin relays the video, about 6 Mbit/s per 1080p stream). *Redirect* sends the app straight to Ororo (least server load), but ExoPlayer-based apps (Wholphin, Jellyfin for Android TV, Findroid) refuse a redirect from an http server to Ororo's https servers. *Auto* streams through Jellyfin when the play links are http and redirects when they're https. |
 | Play URL base | Auto | The server address written into the links. Auto uses the address you opened the settings page with (or Jellyfin's published server URL). Use *Custom* if your apps reach Jellyfin on a different address. |
+| Mark Ororo titles | on | Adds the studio and tag **Ororo.tv**: detail pages read "Ororo.tv, …", you can filter by the tag, and you can hide Ororo from a user with *Dashboard → Users → Parental control → Block items with tags: Ororo.tv*. |
 | Ororo artwork in NFO | on | Use Ororo's poster and backdrop (TMDB images still apply if enabled). |
 | Library folder | `<Jellyfin data>/ororo` | Where the `.strm`/`.nfo` files go. Must be empty or already managed by the plugin. |
 | Block removals if the catalogue shrinks by more than | 10 % | Safety guard: if Ororo suddenly lists far fewer titles, nothing is removed until you confirm on the settings page. |
@@ -80,7 +91,7 @@ For a low-power box (e.g. a 2-core Celeron with a few GB of RAM), use the **Smal
 
 **Skip intro?** Install the [Intro Skipper](https://github.com/intro-skipper/intro-skipper) plugin (repository `https://intro-skipper.org/manifest.json`) and enable it for the *Ororo Shows* library.
 
-**Subtitles?** When you start playing an Ororo title, the plugin fetches Ororo's subtitle in your preferred language (your user's *Settings → Subtitles → preferred language*; not when the subtitle mode is *None*) before the player starts, so it shows on the very first play. Nothing is downloaded during library scans, and other subtitle providers (and their quotas) aren't used for Ororo titles. All of Ororo's languages (about 10 for movies, 7 for episodes) are also in the normal subtitle search, as *Ororo.tv*.
+**Subtitles?** When you open an Ororo title's page (or play it, or play the episode before it), the plugin fetches Ororo's subtitle in your preferred language (your user's *Settings → Subtitles → preferred language*; not when the subtitle mode is *None*), so it's there and selected on the very first play. Nothing is downloaded during library scans, and other subtitle providers (and their quotas) aren't used for Ororo titles. All of Ororo's languages (about 10 for movies, 7 for episodes) are also in the normal subtitle search, as *Ororo.tv*.
 
 **Will the Ororo titles crowd my home screen?** They're normal libraries. To keep them off the home screen, open your user's **Settings → Home** and untick *Show on home screen* for the Ororo libraries, or hide their *Latest* rows.
 

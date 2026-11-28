@@ -34,6 +34,7 @@ public sealed class OroroAdminController : ControllerBase
     private readonly ISyncTrigger _trigger;
     private readonly IServerUrlProvider _urls;
     private readonly SyncEngine _engine;
+    private readonly IOwnedTitlesSource _owned;
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new instance of the <see cref="OroroAdminController"/> class.</summary>
@@ -46,6 +47,7 @@ public sealed class OroroAdminController : ControllerBase
     /// <param name="trigger">Sync trigger.</param>
     /// <param name="urls">Base URL provider.</param>
     /// <param name="engine">Sync engine.</param>
+    /// <param name="owned">Owned-titles source.</param>
     /// <param name="logger">Logger.</param>
     public OroroAdminController(
         IPluginContext context,
@@ -57,6 +59,7 @@ public sealed class OroroAdminController : ControllerBase
         ISyncTrigger trigger,
         IServerUrlProvider urls,
         SyncEngine engine,
+        IOwnedTitlesSource owned,
         ILogger<OroroAdminController> logger)
     {
         _context = context;
@@ -68,6 +71,7 @@ public sealed class OroroAdminController : ControllerBase
         _trigger = trigger;
         _urls = urls;
         _engine = engine;
+        _owned = owned;
         _logger = logger;
     }
 
@@ -184,6 +188,7 @@ public sealed class OroroAdminController : ControllerBase
 
         var config = _context.Configuration;
         var state = _store.Load();
+        var owned = config.SkipOwnedTitles ? _owned.GetOwnedTitles(_context.EffectiveRootPath()) : OwnedTitles.None;
         try
         {
             object? movies = null;
@@ -191,10 +196,11 @@ public sealed class OroroAdminController : ControllerBase
             if (config.EnableMovies)
             {
                 var catalog = await _catalog.GetMoviesAsync(false, cancellationToken).ConfigureAwait(false);
-                var selected = CatalogSelector.Preview(Input(TitleKind.Movie, catalog, config), out var matching);
+                var selected = CatalogSelector.Preview(Input(TitleKind.Movie, catalog, config, owned), out var matching);
                 movies = new
                 {
                     catalog = catalog.Count,
+                    owned = owned.Count == 0 ? 0 : catalog.Count(owned.Contains),
                     matching,
                     selected = selected.Count,
                     synced = state.Movies.Count,
@@ -205,7 +211,7 @@ public sealed class OroroAdminController : ControllerBase
             if (config.EnableShows)
             {
                 var catalog = await _catalog.GetShowsAsync(false, cancellationToken).ConfigureAwait(false);
-                var selected = CatalogSelector.Preview(Input(TitleKind.Show, catalog, config), out var matching);
+                var selected = CatalogSelector.Preview(Input(TitleKind.Show, catalog, config, owned), out var matching);
                 var known = state.Shows.Values.Where(s => s.Episodes.Count > 0).ToList();
                 var average = known.Count > 0 ? known.Average(s => s.Episodes.Count) : 0;
                 var episodes = selected.Sum(s =>
@@ -215,6 +221,7 @@ public sealed class OroroAdminController : ControllerBase
                 shows = new
                 {
                     catalog = catalog.Count,
+                    owned = owned.Count == 0 ? 0 : catalog.Count(owned.Contains),
                     matching,
                     selected = selected.Count,
                     synced = state.Shows.Count,
@@ -243,6 +250,7 @@ public sealed class OroroAdminController : ControllerBase
         return JsonResult(new
         {
             running = _engine.IsRunning,
+            scanning = _engine.ScanInProgress,
             lastStatus = state.LastStatus,
             lastSuccessUtc = state.LastSuccessUtc,
             lastGuardBlock = state.LastGuardBlock,
@@ -391,9 +399,10 @@ public sealed class OroroAdminController : ControllerBase
         _logger.LogWarning("Ororo {Action} failed: {Error}{Inner}", action, Redaction.Redact(ex.Message), Redaction.Redact(inner));
     }
 
-    private SelectionInput Input(TitleKind kind, IReadOnlyList<CatalogItem> catalog, PluginConfiguration config) => new()
+    private static SelectionInput Input(TitleKind kind, IReadOnlyList<CatalogItem> catalog, PluginConfiguration config, OwnedTitles owned) => new()
     {
         Catalog = catalog,
+        Owned = owned,
         Options = config.For(kind),
         AlwaysInclude = config.AlwaysInclude.Where(t => t.Kind == kind).Select(t => t.Id).ToHashSet(),
         AlwaysExclude = config.AlwaysExclude.Where(t => t.Kind == kind).Select(t => t.Id).ToHashSet(),

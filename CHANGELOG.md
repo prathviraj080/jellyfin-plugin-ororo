@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format follows
   Jellyfin by default when the play links are http (those apps refuse a redirect from http to Ororo's https servers and
   fell back to transcoding). New *Delivery* setting: Auto / Stream through Jellyfin / Redirect.
 - NFOs include stream details (H.264, 1080p/480p, AAC stereo, runtime) so apps show them before the first play.
+- Subtitles are prefetched when a title's page is opened (for a series: its next-up episode) and for the next episode while one plays,
+  so the track is there and selected on the first play. Never fetched twice; the playback-start fetch stays as a fallback.
+- New: *Skip titles I already have* (on by default) and *Mark Ororo titles* (studio and tag "Ororo.tv", on by default).
+- The sync no longer waits for Jellyfin's library scan; the status page shows when Jellyfin is still scanning.
 - Subtitles are fetched when playback starts, in the user's preferred language, so they show on the first play.
 - Clearer parse errors, warnings logged for settings-page failures, case-insensitive preset names, a confirmation before a first unlimited sync.
 - Play requests from Jellyfin itself (loopback) are no longer rate-limited.

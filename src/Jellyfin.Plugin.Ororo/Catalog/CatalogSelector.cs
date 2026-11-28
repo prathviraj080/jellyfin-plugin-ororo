@@ -21,6 +21,9 @@ public sealed class SelectionInput
     /// <summary>Gets or sets ids that stay selected if already synced (e.g. Jellyfin favourites).</summary>
     public IReadOnlySet<int> KeepIfSynced { get; init; } = new HashSet<int>();
 
+    /// <summary>Gets or sets titles to leave out because the user already owns them (overrides still win).</summary>
+    public OwnedTitles Owned { get; init; } = OwnedTitles.None;
+
     /// <summary>Gets or sets already-synced ids and when each first fell out of the selection.</summary>
     public IReadOnlyDictionary<int, DateTime?> Synced { get; init; } = new Dictionary<int, DateTime?>();
 
@@ -45,6 +48,9 @@ public sealed class SelectionResult
 
     /// <summary>Gets the new firstUnselectedUtc for every synced id that stays (null = selected).</summary>
     public Dictionary<int, DateTime?> FirstUnselected { get; } = [];
+
+    /// <summary>Gets or sets the number of catalogue titles left out because they're already owned.</summary>
+    public int OwnedCount { get; set; }
 
     /// <summary>Gets or sets the number of catalogue titles that pass the filters.</summary>
     public int MatchingCount { get; set; }
@@ -81,6 +87,7 @@ public static class CatalogSelector
         var result = new SelectionResult();
         var ranked = Rank(input);
         result.MatchingCount = ranked.Count;
+        result.OwnedCount = input.Owned.Count == 0 ? 0 : input.Catalog.Count(input.Owned.Contains);
 
         var limit = input.Options.Limit;
         var keepRank = limit is { } l ? (int)Math.Ceiling(l * KeepFactor) : int.MaxValue;
@@ -157,7 +164,7 @@ public static class CatalogSelector
     private static List<CatalogItem> Rank(SelectionInput input)
     {
         var options = input.Options;
-        var filtered = input.Catalog.Where(c => CatalogQuery.Matches(c, options.Filters));
+        var filtered = input.Catalog.Where(c => CatalogQuery.Matches(c, options.Filters) && !input.Owned.Contains(c));
         return CatalogQuery.Sort(filtered, options.Sort, options.SortDescending);
     }
 

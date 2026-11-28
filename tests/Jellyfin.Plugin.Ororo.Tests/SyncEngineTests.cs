@@ -289,6 +289,21 @@ public sealed class SyncEngineTests : IDisposable
     }
 
     [Fact]
+    public async Task Owned_titles_are_not_synced_and_marks_are_written()
+    {
+        _h.Owned.Owned.Imdb.Add("tt0000123"); // "Old Classic" is in the user's own Movies library
+        _h.Owned.Owned.TmdbShows.Add("80443");
+        var r = await _h.RunAsync();
+        Assert.Equal(3 + 2, r.Added);
+        Assert.DoesNotContain(_h.Files(), f => f.Contains("Old Classic", StringComparison.Ordinal) || f.Contains("Loudest", StringComparison.Ordinal));
+        var nfo = File.ReadAllText(Path.Combine(_h.Root, "Movies/Mystery Night (2019) [imdbid-tt7654321]/Mystery Night (2019).nfo"));
+        Assert.Contains("<studio>Ororo.tv</studio>", nfo, StringComparison.Ordinal);
+
+        _h.Context.Configuration.SkipOwnedTitles = false;
+        Assert.Equal(2, (await _h.RunAsync()).Added);
+    }
+
+    [Fact]
     public async Task Not_configured()
     {
         _h.Context.Configuration.Password = "";

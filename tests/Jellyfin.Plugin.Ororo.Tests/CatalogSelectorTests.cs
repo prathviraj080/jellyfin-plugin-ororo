@@ -194,6 +194,22 @@ public class CatalogSelectorTests
     }
 
     [Fact]
+    public void Owned_titles_are_skipped_but_overrides_win()
+    {
+        var owned = new OwnedTitles();
+        owned.Imdb.Add("tt0000005");
+        owned.TmdbShows.Add("777");
+        var movies = Enumerable.Range(1, 6).Select(i => (CatalogItem)new Movie { Id = i, ImdbId = i.ToString(System.Globalization.CultureInfo.InvariantCulture), UpdatedAt = i }).ToList();
+        var r = CatalogSelector.Select(new SelectionInput { Catalog = movies, Options = new SelectionOptions(), Owned = owned, NowUtc = Now });
+        Assert.DoesNotContain(r.Desired, d => d.Id == 5);
+        Assert.Equal(1, r.OwnedCount);
+        r = CatalogSelector.Select(new SelectionInput { Catalog = movies, Options = new SelectionOptions(), Owned = owned, AlwaysInclude = new HashSet<int> { 5 }, NowUtc = Now });
+        Assert.Contains(r.Desired, d => d.Id == 5);
+        Assert.True(owned.Contains(new Show { Id = 1, TmdbId = "777" }));
+        Assert.False(owned.Contains(new Movie { Id = 1, ImdbId = "777" }));
+    }
+
+    [Fact]
     public void Presets_apply()
     {
         var c = new PluginConfiguration();
