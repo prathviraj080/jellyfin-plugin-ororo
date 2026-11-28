@@ -114,20 +114,24 @@
                 <h3 class="sectionTitle ororo-section">3. Playback</h3>
                 <div class="ororo-row">
                     <div class="selectContainer"><select is="emby-select" id="OroroQuality" label="Quality">
-                        <option value="Best">Best (1080p MP4, direct play)</option>
+                        <option value="Best">Best (1080p)</option>
                         <option value="Adaptive">Adaptive (HLS)</option>
                         <option value="Max1080">At most 1080p</option>
                         <option value="Max720">At most 720p</option>
                         <option value="Max480">At most 480p</option>
                     </select></div>
                     <div class="selectContainer"><select is="emby-select" id="OroroDelivery" label="Delivery">
-                        <option value="Auto">Auto (stream through Jellyfin on http, redirect on https)</option>
-                        <option value="Proxy">Stream through Jellyfin (works with every app)</option>
-                        <option value="Redirect">Redirect to Ororo (least server load)</option>
+                        <option value="Auto">Auto</option>
+                        <option value="Proxy">Through Jellyfin</option>
+                        <option value="Redirect">Redirect</option>
                     </select></div>
                     <div class="selectContainer"><select is="emby-select" id="OroroBaseUrlMode" label="Play URL base">
                         <option value="Auto">Auto</option><option value="Custom">Custom</option>
                     </select></div>
+                </div>
+                <div class="fieldDescription">
+                    <strong>Quality:</strong> Best = Ororo's 1080p MP4, played directly. Adaptive = HLS.
+                    <strong>Delivery:</strong> Through Jellyfin works with every app (about 6 Mbit/s of server bandwidth per stream). Redirect sends the app straight to Ororo (least server load), but Android TV apps refuse it when Jellyfin is on plain http. Auto = through Jellyfin on http, redirect on https.
                 </div>
                 <div class="inputContainer" id="OroroCustomUrlContainer">
                     <input is="emby-input" type="url" id="OroroCustomBaseUrl" label="Custom base URL (e.g. http://192.168.1.10:8096)" />
@@ -138,7 +142,7 @@
 
                 <div class="inputContainer">
                     <input is="emby-input" type="text" id="OroroBadge" maxlength="16" label="Poster badge (e.g. ORORO; empty = no badge)" />
-                    <div class="fieldDescription">A small label on the posters of Ororo titles, visible in every app's rows, grids and search. Applied after the next scan of the Ororo libraries (or right away when you save).</div>
+                    <div class="fieldDescription">A small label on the posters and episode images of Ororo titles, visible in every app's rows, grids, search, Continue Watching and Next Up. Applied after the next scan of the Ororo libraries (or right away when you save).</div>
                 </div>
 
                 <!-- 4. Libraries -->

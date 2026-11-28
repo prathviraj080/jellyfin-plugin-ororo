@@ -150,6 +150,8 @@ Wholphin reads the list of libraries when it starts, so **restart it once** afte
 Android **Settings → Apps → Wholphin → Force stop**, then open Wholphin again. **Ororo Movies** and **Ororo Shows** now
 appear in the side menu. To reorder or hide entries: Wholphin **Settings → Customize Navigation Drawer Items**.
 
+<img src="images/wholphin-side-menu.png" alt="Wholphin side menu with Ororo Movies and Ororo Shows" width="220"> <img src="images/wholphin-nav-drawer-items.png" alt="Customize Navigation Drawer Items" width="520">
+
 ### Add home rows
 Wholphin's home rows are set on the device:
 1. Wholphin **Settings → Customize home page → Add row**.
@@ -158,7 +160,11 @@ Wholphin's home rows are set on the device:
 4. Use **▲** to move the rows where you want them. Press **Back** and pick **Save only to this device** or **Save to
    server user profile**.
 
-![Wholphin home with Ororo rows](images/wholphin-home-rows.png)
+<img src="images/wholphin-add-row.png" alt="Add row: choose Ororo Movies" width="300"> <img src="images/wholphin-save-dialog.png" alt="Save dialog" width="420">
+
+The result, here with the **Poster badge** turned on:
+
+![Wholphin home with the Ororo Movies row and ORORO badges](images/wholphin-home-rows.png)
 
 ### Recognising Ororo titles
 On a show's page the studio line starts with **Ororo.tv**:

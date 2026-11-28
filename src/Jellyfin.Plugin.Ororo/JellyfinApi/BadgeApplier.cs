@@ -9,7 +9,8 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.Ororo.JellyfinApi;
 
 /// <summary>
-/// Puts the poster badge on Ororo movies and series: renders a badged copy of each item's Primary image into
+/// Puts the poster badge on Ororo titles: renders a badged copy of the Primary image of movies, series and episodes
+/// (and the series Thumb used by landscape cards) into
 /// <c>&lt;plugin data&gt;/badges/</c> and points the item at it. Re-badges when Jellyfin replaces the poster (e.g. TMDB)
 /// or the label changes; restores the originals when the badge is switched off. Works in every client.
 /// </summary>
@@ -73,21 +74,23 @@ public sealed class BadgeApplier
         var restored = 0;
         var items = _libraryManager.GetItemList(new InternalItemsQuery
         {
-            IncludeItemTypes = [BaseItemKind.Movie, BaseItemKind.Series],
+            IncludeItemTypes = [BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Episode],
             Recursive = true,
             IsVirtualItem = false,
         });
-        foreach (var item in items)
+
+        // Posters, plus the landscape images that Continue Watching / Next Up rows use (episode stills, series thumbs).
+        var targets = items
+            .Where(i => !string.IsNullOrEmpty(i.Path) && Sync.SafetyGuard.IsUnder(root, i.Path))
+            .SelectMany(i => i is MediaBrowser.Controller.Entities.TV.Series
+                ? new[] { (Item: i, Type: ImageType.Primary), (Item: i, Type: ImageType.Thumb) }
+                : new[] { (Item: i, Type: ImageType.Primary) });
+        foreach (var (item, type) in targets)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (string.IsNullOrEmpty(item.Path) || !Sync.SafetyGuard.IsUnder(root, item.Path))
-            {
-                continue;
-            }
-
-            var key = item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture);
+            var key = item.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture) + (type == ImageType.Primary ? string.Empty : "-" + type.ToString().ToLowerInvariant());
             var badgePath = Path.Combine(Folder, key + ".jpg");
-            var image = item.GetImageInfo(ImageType.Primary, 0);
+            var image = item.GetImageInfo(type, 0);
             index.TryGetValue(key, out var entry);
             var showingBadge = image is not null && string.Equals(image.Path, badgePath, StringComparison.Ordinal);
 
@@ -96,7 +99,7 @@ public sealed class BadgeApplier
                 // Switched off: put the original back.
                 if (showingBadge && entry is not null && File.Exists(entry.OriginalPath))
                 {
-                    item.SetImage(new ItemImageInfo { Path = entry.OriginalPath, Type = ImageType.Primary, DateModified = File.GetLastWriteTimeUtc(entry.OriginalPath) }, 0);
+                    item.SetImage(new ItemImageInfo { Path = entry.OriginalPath, Type = type, DateModified = File.GetLastWriteTimeUtc(entry.OriginalPath) }, 0);
                     await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
                     restored++;
                 }
@@ -145,7 +148,7 @@ public sealed class BadgeApplier
                 continue;
             }
 
-            item.SetImage(new ItemImageInfo { Path = badgePath, Type = ImageType.Primary, DateModified = DateTime.UtcNow, Width = size.Width, Height = size.Height }, 0);
+            item.SetImage(new ItemImageInfo { Path = badgePath, Type = type, DateModified = DateTime.UtcNow, Width = size.Width, Height = size.Height }, 0);
             await item.UpdateToRepositoryAsync(ItemUpdateType.ImageUpdate, cancellationToken).ConfigureAwait(false);
             index[key] = new BadgeEntry { OriginalPath = original, Label = label };
             badged++;
@@ -154,7 +157,7 @@ public sealed class BadgeApplier
         SaveIndex(index);
         if (badged + restored > 0)
         {
-            _logger.LogInformation("Ororo: poster badge {Action} on {Count} titles.", label.Length == 0 ? "removed" : "\"" + label + "\" applied", badged + restored);
+            _logger.LogInformation("Ororo: poster badge {Action} on {Count} images.", label.Length == 0 ? "removed" : "\"" + label + "\" applied", badged + restored);
         }
     }
 
