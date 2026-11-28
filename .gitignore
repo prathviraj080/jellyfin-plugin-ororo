@@ -1,0 +1,20 @@
+# Private, machine-specific notes (never commit)
+docs/local/
+*.local.md
+.env
+.env.*
+*.credentials
+
+# .NET
+bin/
+obj/
+artifacts/
+*.user
+*.suo
+*.nupkg
+TestResults/
+coverage*/
+.vs/
+.idea/
+*.swp
+.DS_Store
