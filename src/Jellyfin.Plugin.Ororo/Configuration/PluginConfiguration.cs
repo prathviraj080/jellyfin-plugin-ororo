@@ -207,6 +207,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether NFOs mark titles with the studio and tag "Ororo.tv".</summary>
     public bool MarkOroroTitles { get; set; } = true;
 
+    /// <summary>Gets or sets the poster badge label (e.g. "ORORO"); empty = no badge.</summary>
+    public string PosterBadgeText { get; set; } = string.Empty;
+
     /// <summary>Gets or sets the maximum number of new titles per run; 0 = unlimited.</summary>
     public int MaxTitlesPerRun { get; set; } = 500;
 

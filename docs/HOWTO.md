@@ -103,6 +103,10 @@ Press **Preview counts** to see how many titles your settings select, and how ma
   app must be able to reach that address. If your apps use a different one (reverse proxy, VPN), choose **Custom** and enter it.
 - **Mark Ororo titles** (on): Ororo titles get the studio and tag *Ororo.tv*, so you can tell them apart
   (see [E](#recognising-ororo-titles)).
+- **Poster badge** (empty = off): type a short label such as `ORORO` and press **Save**. A small label appears in the
+  top-left corner of every Ororo poster and episode image, in all apps (home rows, grids, search, Continue Watching,
+  Next Up). The first pass takes a few minutes on a small server; apps may need a restart to drop their cached images.
+  The badged images use some disk space (shown under *Status*). Clear the box and save to get the original images back.
 
 ### 4. Libraries
 - Leave **Library folder** empty. The plugin then uses its own folder inside Jellyfin's data folder.
@@ -147,6 +151,8 @@ Wholphin reads the list of libraries when it starts, so **restart it once** afte
 Android **Settings → Apps → Wholphin → Force stop**, then open Wholphin again. **Ororo Movies** and **Ororo Shows** now
 appear in the side menu. To reorder or hide entries: Wholphin **Settings → Customize Navigation Drawer Items**.
 
+<img src="images/wholphin-side-menu.png" alt="Wholphin side menu with Ororo Movies and Ororo Shows" width="220"> <img src="images/wholphin-nav-drawer-items.png" alt="Customize Navigation Drawer Items" width="520">
+
 ### Add home rows
 Wholphin's home rows are set on the device:
 1. Wholphin **Settings → Customize home page → Add row**.
@@ -155,14 +161,21 @@ Wholphin's home rows are set on the device:
 4. Use **▲** to move the rows where you want them. Press **Back** and pick **Save only to this device** or **Save to
    server user profile**.
 
-![Wholphin home with Ororo rows](images/wholphin-home-rows.png)
+<img src="images/wholphin-add-row.png" alt="Add row: choose Ororo Movies" width="300"> <img src="images/wholphin-save-dialog.png" alt="Save dialog" width="420">
+
+The result, here with the **Poster badge** turned on:
+
+![Wholphin home with the Ororo Movies row and ORORO badges](images/wholphin-home-rows.png)
 
 ### Recognising Ororo titles
 On a show's page the studio line starts with **Ororo.tv**:
 
 ![Show page with the Ororo.tv studio](images/wholphin-show-studio.png)
 
-Wholphin doesn't show studios on movie pages; there, use the Ororo rows or libraries. In Jellyfin's web app you can
+Wholphin doesn't show studios on movie pages. For a label you can see everywhere, including on movies, home rows,
+search, Continue Watching and Next Up, turn on the **Poster badge** (see [Playback](#3-playback)):
+
+<img src="images/wholphin-continue-watching.png" alt="Continue Watching card with the ORORO badge" width="420"> In Jellyfin's web app you can
 also filter by the tag *Ororo.tv*, and hide Ororo from a user with **Dashboard → Users → (user) → Parental control →
 Block items with tags → Ororo.tv**.
 

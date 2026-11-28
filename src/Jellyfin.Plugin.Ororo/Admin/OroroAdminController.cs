@@ -128,6 +128,10 @@ public sealed class OroroAdminController : ControllerBase
         }
 
         RecordDetectedBaseUrl();
+        // Always run a badge pass: cheap when every badge is current, and it picks up a new badge format after an upgrade.
+        var badgeRoot = _context.EffectiveRootPath();
+        _ = Task.Run(() => _libraries.ApplyBadgesAsync(badgeRoot, CancellationToken.None), CancellationToken.None);
+
         _logger.LogInformation(
             "Ororo settings saved: movies={Movies} (limit {MovieLimit}), shows={Shows} (limit {ShowLimit}), quality={Quality}, max per run={PerRun}, login {Login}.",
             incoming.EnableMovies,
@@ -265,6 +269,7 @@ public sealed class OroroAdminController : ControllerBase
             baseUrl = _urls.GetBaseUrl(),
             autoBaseUrl = _urls.GetAutoBaseUrl(),
             version = _context.Version,
+            badgeBytes = SafeBadgeBytes(),
         });
     }
 
@@ -391,6 +396,18 @@ public sealed class OroroAdminController : ControllerBase
         copy.Password = string.IsNullOrEmpty(config.Password) ? string.Empty : PasswordPlaceholder;
         copy.SigningSecret = string.Empty;
         return copy;
+    }
+
+    private long SafeBadgeBytes()
+    {
+        try
+        {
+            return _libraries.BadgeDiskUsage();
+        }
+        catch (IOException)
+        {
+            return 0;
+        }
     }
 
     private void LogFailure(string action, Exception ex)

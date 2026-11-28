@@ -110,6 +110,7 @@ export default function (view) {
         $('#OroroKeepFavorites').checked = !!c.keepJellyfinFavorites;
         $('#OroroSkipOwned').checked = c.skipOwnedTitles !== false;
         $('#OroroMark').checked = c.markOroroTitles !== false;
+        $('#OroroBadge').value = c.posterBadgeText || '';
         $('#OroroQuality').value = c.quality || 'Best';
         $('#OroroDelivery').value = c.delivery || 'Auto';
         $('#OroroBaseUrlMode').value = c.baseUrlMode || 'Auto';
@@ -133,6 +134,7 @@ export default function (view) {
         keepJellyfinFavorites: $('#OroroKeepFavorites').checked,
         skipOwnedTitles: $('#OroroSkipOwned').checked,
         markOroroTitles: $('#OroroMark').checked,
+        posterBadgeText: $('#OroroBadge').value.trim(),
         quality: $('#OroroQuality').value,
         delivery: $('#OroroDelivery').value,
         baseUrlMode: $('#OroroBaseUrlMode').value,
@@ -153,6 +155,7 @@ export default function (view) {
             (s.scanning ? '<strong>Jellyfin is scanning the Ororo libraries</strong> (new titles appear as it goes; on a small server the first batch can take a while).<br>' : '') +
             'Last result: ' + esc(s.lastStatus || 'never run') + '<br>' +
             'Synced: ' + s.movies + ' movies, ' + s.shows + ' shows, ' + s.episodes + ' episodes' +
+            (s.badgeBytes ? '<br>Poster badges use ' + (s.badgeBytes / 1048576).toFixed(0) + ' MB' : '') +
             (s.lastSuccessUtc ? '<br>Last sync finished: ' + esc(new Date(s.lastSuccessUtc).toLocaleString()) : '') +
             (last && last.pending ? '<br>' + last.pending + ' new titles wait for the next runs.' : '');
         $('#OroroGuard').textContent = s.lastGuardBlock ? 'Removals blocked by the safety guard: ' + s.lastGuardBlock : '';

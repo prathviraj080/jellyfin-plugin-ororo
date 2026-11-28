@@ -87,6 +87,16 @@ public interface ILibraryGateway
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>A task.</returns>
     Task RefreshOroroLibrariesAsync(string root, CancellationToken cancellationToken);
+
+    /// <summary>Applies or removes the poster badge on Ororo titles (after a settings change).</summary>
+    /// <param name="root">The managed root.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>A task.</returns>
+    Task ApplyBadgesAsync(string root, CancellationToken cancellationToken);
+
+    /// <summary>Gets the disk space used by poster badges, in bytes.</summary>
+    /// <returns>Bytes.</returns>
+    long BadgeDiskUsage();
 }
 
 /// <summary>Reads Jellyfin favourites for the "keep favourites" preset (§7.8).</summary>

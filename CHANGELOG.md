@@ -5,6 +5,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-28
+### Added
+- **Poster badge** (Settings → Playback → *Poster badge*, off by default): a small label such as `ORORO` on the posters
+  of Ororo movies and shows, so they stand out in every app's rows, grids, search and Continue Watching. Drawn with the
+  SkiaSharp that Jellyfin already ships; the original posters are kept and restored when the badge is switched off.
+  Episode images get it too, and movies and series without a landscape *Thumb* get a badged one made from their backdrop
+  (the backdrop itself stays clean), so Ororo titles stand out in Continue Watching and Next Up as well.
+  Badges are stored downscaled (posters ≤1000 px high, landscape ≤1280 px wide); the Status section shows their disk use.
+  A badge pass also runs shortly after Jellyfin starts and on every Save, so upgrades apply without waiting for a sync.
+  Note: the first start with the badge on renders every image once; on a small NAS (~2,000 images) that takes
+  about 15–20 minutes in the background, using ~270 MB.
+### Changed
+- Shorter Quality/Delivery option labels on the settings page (the details moved to the description).
+
 ## [0.1.1] - 2026-11-28
 ### Known untested
 Not yet tried on a real server: *Quality* = *At most 720p* / *Adaptive*, remote viewing over a VPN (e.g. Tailscale),

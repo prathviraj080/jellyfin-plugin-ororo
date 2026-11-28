@@ -31,8 +31,8 @@ object Movie(int i) => new
     resolution = "HD",
     length = 90 + i,
     updated_at = 1_790_000_000 + i,
-    poster_thumb = (string?)null,
-    backdrop_url = (string?)null, // the real API has nulls here
+    poster_thumb = $"{publicBase}/posters/movie-{i}.jpg",
+    backdrop_url = i == 12 ? null : $"{publicBase}/posters/backdrop-{i}.jpg", // the real API has some nulls here
     myshows_id = (int?)null,
     padding = Padding, // makes the catalogue bigger than the serializer's buffer, like the real 5 MB one
 };
@@ -78,7 +78,7 @@ object Playback(string kind, int id) => new
 app.Use(async (ctx, next) =>
 {
     Interlocked.Increment(ref requests);
-    if (ctx.Request.Path.StartsWithSegments("/control") || ctx.Request.Path.StartsWithSegments("/media") || ctx.Request.Path == "/health")
+    if (ctx.Request.Path.StartsWithSegments("/control") || ctx.Request.Path.StartsWithSegments("/media") || ctx.Request.Path.StartsWithSegments("/posters") || ctx.Request.Path == "/health")
     {
         await next();
         return;
@@ -133,6 +133,8 @@ app.MapMethods("/media/{kind}/{id}/{file}", ["GET", "HEAD"], (HttpContext ctx) =
 
     return Results.File(mediaPath, "video/mp4", enableRangeProcessing: true);
 });
+app.MapGet("/posters/{name}", (string name) =>
+    Results.File(Path.Combine(Path.GetDirectoryName(mediaPath)!, name.StartsWith("backdrop", StringComparison.Ordinal) ? "backdrop.jpg" : "poster.jpg"), "image/jpeg"));
 app.MapPost("/control/shrink", (int percent) =>
 {
     keepPercent = Math.Clamp(percent, 0, 100);

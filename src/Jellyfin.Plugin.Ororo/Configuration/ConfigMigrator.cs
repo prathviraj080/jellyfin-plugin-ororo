@@ -102,6 +102,7 @@ public static class ConfigMigrator
         c.RootPath ??= string.Empty;
         c.CustomBaseUrl ??= string.Empty;
         c.DetectedBaseUrl ??= string.Empty;
+        c.PosterBadgeText ??= string.Empty;
 
         if (c.MaxTitlesPerRun < 0)
         {
