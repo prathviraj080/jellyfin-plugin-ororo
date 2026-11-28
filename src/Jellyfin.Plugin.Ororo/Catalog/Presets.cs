@@ -23,7 +23,7 @@ public static class Presets
     /// <returns>False if the name is unknown.</returns>
     public static bool Apply(PluginConfiguration config, string name)
     {
-        (int? movies, int? shows, int perRun) values = name switch
+        (int? movies, int? shows, int perRun) values = name?.Trim().ToLowerInvariant() switch
         {
             Default => (null, null, 500),
             SmallNas => (1000, 200, 250),

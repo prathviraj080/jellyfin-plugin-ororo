@@ -206,9 +206,12 @@ public sealed class OroroClient : IOroroClient
                         var value = await JsonSerializer.DeserializeAsync<T>(stream, Json, ct).ConfigureAwait(false);
                         return value ?? throw new OroroUnavailableException("Ororo returned an empty response.");
                     }
-                    catch (JsonException ex)
+                    catch (Exception ex) when (ex is JsonException or InvalidOperationException or NotSupportedException)
                     {
-                        throw new OroroUnavailableException("Ororo returned a response that isn't valid JSON.", ex);
+                        // The JSON path (e.g. $.movies[11].backdrop_url) says where; values are never included.
+                        var where = (ex as JsonException ?? ex.InnerException as JsonException)?.Path;
+                        throw new OroroUnavailableException(
+                            "Ororo returned a response this plugin couldn't read" + (where is null ? "." : " at " + where + "."), ex);
                     }
                 }
             },

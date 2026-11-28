@@ -228,6 +228,7 @@ public sealed class OroroAdminController : ControllerBase
         }
         catch (OroroException ex)
         {
+            LogFailure("Preview", ex);
             return JsonResult(new { ok = false, message = Redaction.Redact(ex.Message) });
         }
     }
@@ -324,6 +325,7 @@ public sealed class OroroAdminController : ControllerBase
             }
             catch (OroroException ex)
             {
+                LogFailure("Genres", ex);
                 return JsonResult(new { genres = Array.Empty<string>(), countries = Array.Empty<string>(), message = Redaction.Redact(ex.Message) });
             }
         }
@@ -359,6 +361,7 @@ public sealed class OroroAdminController : ControllerBase
         }
         catch (OroroException ex)
         {
+            LogFailure("Search", ex);
             return JsonResult(new { message = Redaction.Redact(ex.Message) });
         }
     }
@@ -380,6 +383,12 @@ public sealed class OroroAdminController : ControllerBase
         copy.Password = string.IsNullOrEmpty(config.Password) ? string.Empty : PasswordPlaceholder;
         copy.SigningSecret = string.Empty;
         return copy;
+    }
+
+    private void LogFailure(string action, Exception ex)
+    {
+        var inner = ex.InnerException is null ? string.Empty : " (" + ex.InnerException.GetType().Name + ": " + ex.InnerException.Message + ")";
+        _logger.LogWarning("Ororo {Action} failed: {Error}{Inner}", action, Redaction.Redact(ex.Message), Redaction.Redact(inner));
     }
 
     private SelectionInput Input(TitleKind kind, IReadOnlyList<CatalogItem> catalog, PluginConfiguration config) => new()

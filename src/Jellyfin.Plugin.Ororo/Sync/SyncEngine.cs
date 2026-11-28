@@ -180,6 +180,11 @@ public sealed class SyncEngine : IDisposable
         }
         catch (OroroException ex)
         {
+            if (ex.InnerException is not null)
+            {
+                _logger.LogWarning("Ororo catalogue fetch failed: {Error} ({Inner}: {InnerMessage})", Redaction.Redact(ex.Message), ex.InnerException.GetType().Name, Redaction.Redact(ex.InnerException.Message));
+            }
+
             return Finish(report, state, stopwatch, "Ororo unavailable, nothing changed: " + Redaction.Redact(ex.Message), completed: false, error: true);
         }
 

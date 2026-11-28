@@ -13,6 +13,7 @@ var publicBase = (Environment.GetEnvironmentVariable("PUBLIC_BASE") ?? "http://f
 var keepPercent = 100;
 var requests = 0;
 
+var Padding = new string('p', 20_000);
 const int MovieCount = 12;
 const int ShowCount = 3;
 const int EpisodesPerShow = 3;
@@ -30,8 +31,10 @@ object Movie(int i) => new
     resolution = "HD",
     length = 90 + i,
     updated_at = 1_790_000_000 + i,
-    poster_thumb = "",
-    backdrop_url = "",
+    poster_thumb = (string?)null,
+    backdrop_url = (string?)null, // the real API has nulls here
+    myshows_id = (int?)null,
+    padding = Padding, // makes the catalogue bigger than the serializer's buffer, like the real 5 MB one
 };
 
 object Show(int i) => new
@@ -51,6 +54,9 @@ object Show(int i) => new
     length = 45,
     updated_at = 1_780_000_000 + i,
     newest_video = 1_790_000_000 + i,
+    backdrop_url = (string?)null,
+    kinopoisk_id = (string?)null,
+    padding = Padding,
 };
 
 int EpisodeId(int show, int ep) => 30000 + (show * 100) + ep;

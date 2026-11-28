@@ -42,6 +42,7 @@ const filterTemplate = (kind) => `
 
 export default function (view) {
     let config = null;
+    let lastStatus = null;
     const $ = (sel) => view.querySelector(sel);
     const kindEl = (kind) => view.querySelector('.ororo-kind[data-kind="' + kind + '"]');
 
@@ -137,6 +138,7 @@ export default function (view) {
     });
 
     const loadStatus = () => api('Status').then((s) => {
+        lastStatus = s;
         const last = s.history && s.history[0];
         $('#OroroVersion').textContent = s.version || '';
         $('#OroroAutoUrl').textContent = 'Play links use: ' + s.baseUrl + (s.baseUrl !== s.autoBaseUrl ? ' (Auto would use ' + s.autoBaseUrl + ')' : '');
@@ -269,6 +271,15 @@ export default function (view) {
     });
 
     $('#OroroSyncNow').addEventListener('click', () => {
+        const unlimited = (config.enableMovies && config.movies && config.movies.limit == null)
+            || (config.enableShows && config.shows && config.shows.limit == null);
+        const firstRun = !lastStatus || (lastStatus.movies + lastStatus.shows === 0);
+        if (unlimited && firstRun && !window.confirm(
+            'No limit is set, so this syncs the whole Ororo catalogue (about 8,000 movies and 4,000 shows), '
+            + (config.maxTitlesPerRun > 0 ? config.maxTitlesPerRun + ' new titles per night' : 'all at once') + '.\n\n'
+            + 'On a small NAS, cancel and pick the "Small NAS" preset under What to sync. Continue anyway?')) {
+            return;
+        }
         api('SyncNow', 'POST').then(() => { Dashboard.alert('Sync queued. Progress shows under Dashboard → Scheduled Tasks.'); setTimeout(loadStatus, 3000); })
             .catch((e) => Dashboard.alert('Could not queue the sync: ' + errorText(e)));
     });

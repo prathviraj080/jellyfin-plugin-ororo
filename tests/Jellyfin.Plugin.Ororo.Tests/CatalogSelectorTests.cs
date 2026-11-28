@@ -204,5 +204,7 @@ public class CatalogSelectorTests
         Assert.Equal(SortOrder.Newest, c.Movies.Sort);
         Assert.True(c.Movies.SortDescending);
         Assert.False(Presets.Apply(c, "nope"));
+        Assert.True(Presets.Apply(c, "Sampler"));
+        Assert.Equal(100, c.Movies.Limit);
     }
 }

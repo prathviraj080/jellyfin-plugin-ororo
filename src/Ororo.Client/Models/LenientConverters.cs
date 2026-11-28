@@ -27,7 +27,7 @@ public sealed class LenientStringConverter : JsonConverter<string?>
             case JsonTokenType.False:
                 return "false";
             default:
-                reader.Skip();
+                LenientNumbers.SkipValue(ref reader);
                 return null;
         }
     }
@@ -113,7 +113,7 @@ public sealed class LenientDoubleConverter : JsonConverter<double?>
             case JsonTokenType.String:
                 return double.TryParse(reader.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : null;
             default:
-                reader.Skip();
+                LenientNumbers.SkipValue(ref reader);
                 return null;
         }
     }
@@ -158,7 +158,7 @@ public sealed class LenientBoolConverter : JsonConverter<bool?>
 
                 return s switch { "1" => true, "0" => false, _ => null };
             default:
-                reader.Skip();
+                LenientNumbers.SkipValue(ref reader);
                 return null;
         }
     }
@@ -179,6 +179,20 @@ public sealed class LenientBoolConverter : JsonConverter<bool?>
 
 internal static class LenientNumbers
 {
+    /// <summary>
+    /// Consumes an unexpected value. Never calls <see cref="Utf8JsonReader.Skip"/>: it throws on non-final blocks,
+    /// which is always the case when DeserializeAsync streams a large response. Inside a converter the whole value is
+    /// already buffered, so TrySkip succeeds; null and other scalars need nothing.
+    /// </summary>
+    /// <param name="reader">The reader, positioned on the value.</param>
+    public static void SkipValue(ref Utf8JsonReader reader)
+    {
+        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray && !reader.TrySkip())
+        {
+            throw new JsonException("Could not skip an unexpected value.");
+        }
+    }
+
     public static long? ReadLong(ref Utf8JsonReader reader)
     {
         switch (reader.TokenType)
@@ -202,7 +216,7 @@ internal static class LenientNumbers
                     ? (long)ds
                     : null;
             default:
-                reader.Skip();
+                LenientNumbers.SkipValue(ref reader);
                 return null;
         }
     }
