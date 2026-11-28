@@ -120,6 +120,7 @@ public sealed class OroroAdminController : ControllerBase
 
         ConfigMigrator.Migrate(incoming);
         var loginChanged = incoming.Username != current.Username || incoming.Password != current.Password;
+        var badgeChanged = !string.Equals((incoming.PosterBadgeText ?? string.Empty).Trim(), (current.PosterBadgeText ?? string.Empty).Trim(), StringComparison.Ordinal);
         _context.SaveConfiguration(incoming);
         if (loginChanged)
         {
@@ -128,6 +129,12 @@ public sealed class OroroAdminController : ControllerBase
         }
 
         RecordDetectedBaseUrl();
+        if (badgeChanged)
+        {
+            var root = _context.EffectiveRootPath();
+            _ = Task.Run(() => _libraries.ApplyBadgesAsync(root, CancellationToken.None), CancellationToken.None);
+        }
+
         _logger.LogInformation(
             "Ororo settings saved: movies={Movies} (limit {MovieLimit}), shows={Shows} (limit {ShowLimit}), quality={Quality}, max per run={PerRun}, login {Login}.",
             incoming.EnableMovies,

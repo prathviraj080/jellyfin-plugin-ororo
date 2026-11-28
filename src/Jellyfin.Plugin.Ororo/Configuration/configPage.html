@@ -136,6 +136,11 @@
                 <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" id="OroroArtwork" /><span>Use Ororo's posters and backdrops in NFO files</span></label>
                 <label class="checkboxContainer"><input is="emby-checkbox" type="checkbox" id="OroroMark" /><span>Mark Ororo titles: studio and tag "Ororo.tv" (shown on detail pages; usable to filter, or to hide Ororo from a user via blocked tags)</span></label>
 
+                <div class="inputContainer">
+                    <input is="emby-input" type="text" id="OroroBadge" maxlength="16" label="Poster badge (e.g. ORORO; empty = no badge)" />
+                    <div class="fieldDescription">A small label on the posters of Ororo titles, visible in every app's rows, grids and search. Applied after the next scan of the Ororo libraries (or right away when you save).</div>
+                </div>
+
                 <!-- 4. Libraries -->
                 <h3 class="sectionTitle ororo-section">4. Libraries</h3>
                 <div class="inputContainer">

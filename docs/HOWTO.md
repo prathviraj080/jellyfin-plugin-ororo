@@ -103,6 +103,9 @@ Press **Preview counts** to see how many titles your settings select, and how ma
   app must be able to reach that address. If your apps use a different one (reverse proxy, VPN), choose **Custom** and enter it.
 - **Mark Ororo titles** (on): Ororo titles get the studio and tag *Ororo.tv*, so you can tell them apart
   (see [E](#recognising-ororo-titles)).
+- **Poster badge** (empty = off): type a short label such as `ORORO` and press **Save**. A small label appears in the
+  top-left corner of every Ororo poster, in all apps (home rows, grids, search, Continue Watching). Clear the box and
+  save to get the original posters back.
 
 ### 4. Libraries
 - Leave **Library folder** empty. The plugin then uses its own folder inside Jellyfin's data folder.
@@ -162,7 +165,8 @@ On a show's page the studio line starts with **Ororo.tv**:
 
 ![Show page with the Ororo.tv studio](images/wholphin-show-studio.png)
 
-Wholphin doesn't show studios on movie pages; there, use the Ororo rows or libraries. In Jellyfin's web app you can
+Wholphin doesn't show studios on movie pages. For a label you can see everywhere, including on movies, home rows and
+search, turn on the **Poster badge** (see [Playback](#3-playback)). In Jellyfin's web app you can
 also filter by the tag *Ororo.tv*, and hide Ororo from a user with **Dashboard → Users → (user) → Parental control →
 Block items with tags → Ororo.tv**.
 

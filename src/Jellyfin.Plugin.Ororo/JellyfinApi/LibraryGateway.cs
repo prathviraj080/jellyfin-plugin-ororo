@@ -25,6 +25,7 @@ public sealed class LibraryGateway : ILibraryGateway
     private readonly ILibraryManager _libraryManager;
     private readonly IFileSystem _fileSystem;
     private readonly IPluginContext _context;
+    private readonly BadgeApplier? _badges;
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new instance of the <see cref="LibraryGateway"/> class.</summary>
@@ -32,9 +33,11 @@ public sealed class LibraryGateway : ILibraryGateway
     /// <param name="fileSystem">File system.</param>
     /// <param name="context">Plugin context.</param>
     /// <param name="logger">Logger.</param>
-    public LibraryGateway(ILibraryManager libraryManager, IFileSystem fileSystem, IPluginContext context, ILogger<LibraryGateway> logger)
+    /// <param name="badges">Poster badge applier.</param>
+    public LibraryGateway(ILibraryManager libraryManager, IFileSystem fileSystem, IPluginContext context, ILogger<LibraryGateway> logger, BadgeApplier? badges = null)
     {
         _context = context;
+        _badges = badges;
         _libraryManager = libraryManager;
         _fileSystem = fileSystem;
         _logger = logger;
@@ -148,7 +151,12 @@ public sealed class LibraryGateway : ILibraryGateway
 
         _logger.LogInformation("Ororo: scanned {Count} Ororo library folders", count);
         await ApplyMarksAsync(root, cancellationToken).ConfigureAwait(false);
+        await ApplyBadgesAsync(root, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <inheritdoc />
+    public Task ApplyBadgesAsync(string root, CancellationToken cancellationToken) =>
+        _badges?.ApplyAsync(root, cancellationToken) ?? Task.CompletedTask;
 
     /// <summary>
     /// Keeps "Ororo.tv" as the FIRST studio and as a tag on Ororo movies and series. NFO import adds it, but when

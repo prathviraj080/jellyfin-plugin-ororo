@@ -156,6 +156,8 @@ public sealed class FakeLibraries : ILibraryGateway
     public Task<CreateLibrariesResult> CreateLibrariesAsync(string root, bool createMovies, bool createShows) =>
         Task.FromResult(new CreateLibrariesResult([], []));
 
+    public Task ApplyBadgesAsync(string root, CancellationToken cancellationToken) => Task.CompletedTask;
+
     public Task RefreshOroroLibrariesAsync(string root, CancellationToken cancellationToken)
     {
         Refreshes++;

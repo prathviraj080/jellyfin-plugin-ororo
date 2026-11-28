@@ -47,7 +47,8 @@ public partial class ArchitectureTests
         var csproj = File.ReadAllText(Path.Combine(RepoRoot, "src", "Jellyfin.Plugin.Ororo", "Jellyfin.Plugin.Ororo.csproj"));
         foreach (Match m in PackageRef().Matches(csproj))
         {
-            Assert.StartsWith("Jellyfin.", m.Groups[1].Value, StringComparison.Ordinal);
+            // Jellyfin's own packages, or a library Jellyfin already ships (SkiaSharp), never bundled.
+            Assert.True(m.Groups[1].Value.StartsWith("Jellyfin.", StringComparison.Ordinal) || m.Groups[1].Value == "SkiaSharp", m.Groups[1].Value);
         }
 
         Assert.Contains("<ExcludeAssets>runtime</ExcludeAssets>", csproj, StringComparison.Ordinal);

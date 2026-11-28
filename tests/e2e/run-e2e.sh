@@ -52,6 +52,8 @@ echo "== Sample MP4 (H.264/AAC, 20 s) via jellyfin-ffmpeg"
 docker run --rm --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg -v "$WORK/media:/out" "jellyfin/jellyfin:$JELLYFIN_VERSION" \
   -hide_banner -loglevel error -f lavfi -i "testsrc=duration=20:size=640x360:rate=24" -f lavfi -i "sine=frequency=440:duration=20" \
   -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart -shortest /out/sample.mp4
+docker run --rm --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg -v "$WORK/media:/out" "jellyfin/jellyfin:$JELLYFIN_VERSION" \
+  -hide_banner -loglevel error -f lavfi -i "testsrc=size=400x600:rate=1" -frames:v 1 /out/poster.jpg
 
 # A "local" film the user already owns: same IMDb id as fake Ororo movie 2 (tt1000002), so it must be skipped.
 cp "$WORK/media/sample.mp4" "$WORK/local/Owned Film (2002)/Owned Film (2002).mp4"
@@ -228,6 +230,27 @@ check "subtitle is added at playback start (first PlaybackInfo)" \
   "api -X POST '$JF/Items/$AUTO_ID/PlaybackInfo?UserId=$USER_ID' -d '{}' | json 'any(s[\"Type\"]==\"Subtitle\" and s.get(\"Language\")==\"eng\" for s in d[\"MediaSources\"][0][\"MediaStreams\"])' | has True"
 check "second play fetches nothing new" \
   "[[ \$(api -X POST '$JF/Items/$AUTO_ID/PlaybackInfo?UserId=$USER_ID' -d '{}' | json 'sum(1 for s in d[\"MediaSources\"][0][\"MediaStreams\"] if s[\"Type\"]==\"Subtitle\")') -eq 1 ]]"
+
+python3 - "$WORK/config.json" <<'PY'
+import json, sys
+p = sys.argv[1]; c = json.load(open(p)); c["posterBadgeText"] = "ORORO"; json.dump(c, open(p, "w"))
+PY
+api -X POST "$JF/Ororo/Admin/Config" --data @"$WORK/config.json" >/dev/null
+primary_path() { api "$JF/Items/$MOVIE_ID/Images" | json '[i.get("Path","") for i in d if i["ImageType"]=="Primary"][:1]'; }
+badged() {
+  for _ in $(seq 1 30); do primary_path | has "/badges/" && return 0; sleep 2; done
+  info "primary image: $(primary_path)"; return 1
+}
+check "poster badge is applied to Ororo posters" "badged"
+check "clients get the badged poster from the image API" \
+  "[[ \$(curl -s -o '$WORK/badged.jpg' -w '%{http_code} %{content_type}' '$JF/Items/$MOVIE_ID/Images/Primary?maxWidth=300&tag=badge-check') =~ ^200\ image/ ]]"
+python3 - "$WORK/config.json" <<'PY'
+import json, sys
+p = sys.argv[1]; c = json.load(open(p)); c["posterBadgeText"] = ""; json.dump(c, open(p, "w"))
+PY
+api -X POST "$JF/Ororo/Admin/Config" --data @"$WORK/config.json" >/dev/null
+unbadged() { for _ in $(seq 1 30); do primary_path | has -v "/badges/" && return 0; sleep 2; done; return 1; }
+check "switching the badge off restores the original poster" "unbadged"
 
 check "favourites work on Ororo items" "api -X POST '$JF/UserFavoriteItems/$MOVIE_ID?userId=$USER_ID' | json 'd[\"IsFavorite\"]' | has True"
 

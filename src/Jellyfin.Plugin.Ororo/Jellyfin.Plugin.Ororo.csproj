@@ -13,6 +13,11 @@
       <PrivateAssets>all</PrivateAssets>
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
+    <!-- Poster badge: compile against the SkiaSharp that Jellyfin 12.4 ships (3.119.4); not bundled. -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4">
+      <PrivateAssets>all</PrivateAssets>
+      <ExcludeAssets>runtime;native</ExcludeAssets>
+    </PackageReference>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Ororo.Client\Ororo.Client.csproj" />
