@@ -58,7 +58,17 @@ public sealed partial class StreamResolver
     /// <param name="quality">The quality setting.</param>
     /// <param name="cancellationToken">Cancellation.</param>
     /// <returns>The result.</returns>
-    public async Task<ResolveResult> ResolveAsync(string kind, int id, PlaybackQuality quality, CancellationToken cancellationToken)
+    public Task<ResolveResult> ResolveAsync(string kind, int id, PlaybackQuality quality, CancellationToken cancellationToken) =>
+        ResolveAsync(kind, id, quality, progressiveOnly: false, cancellationToken);
+
+    /// <summary>Resolves the stream URL.</summary>
+    /// <param name="kind">movie or episode.</param>
+    /// <param name="id">The id.</param>
+    /// <param name="quality">The quality setting.</param>
+    /// <param name="progressiveOnly">Only an MP4 will do (proxy mode can't rewrite HLS playlists).</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>The result.</returns>
+    public async Task<ResolveResult> ResolveAsync(string kind, int id, PlaybackQuality quality, bool progressiveOnly, CancellationToken cancellationToken)
     {
         PlaybackInfo info;
         try
@@ -86,6 +96,12 @@ public sealed partial class StreamResolver
         }
 
         var url = Choose(info, quality);
+        if (progressiveOnly && url is not null && url.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase))
+        {
+            url = Choose(info, PlaybackQuality.Best);
+            url = url is not null && url.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase) ? null : url;
+        }
+
         return url is null ? new ResolveResult(null, ResolveError.NotFound) : new ResolveResult(url, ResolveError.None);
     }
 

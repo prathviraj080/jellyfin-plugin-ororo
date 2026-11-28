@@ -170,6 +170,13 @@ public sealed class FakeFavorites : IFavoritesSource
     public IReadOnlyCollection<string> GetFavoriteOroroIds() => Ids;
 }
 
+public sealed class FakeOwned : IOwnedTitlesSource
+{
+    public Catalog.OwnedTitles Owned { get; } = new();
+
+    public Catalog.OwnedTitles GetOwnedTitles(string root) => Owned;
+}
+
 public sealed class ManualTime : TimeProvider
 {
     public DateTimeOffset Now { get; set; } = new(2026, 11, 28, 3, 0, 0, TimeSpan.Zero);
@@ -206,7 +213,7 @@ public sealed class SyncHarness : IDisposable
         Context = new FakeContext(Dir);
         Store = new SyncStateStore(Context.DataFolderPath, NullLogger<SyncStateStore>.Instance);
         Signer = new UrlSigner(() => Context.Configuration.SigningSecret);
-        Engine = new SyncEngine(Ororo, Store, Context, Urls, Signer, Libraries, Favorites, new CatalogCache(Ororo), Logger, Time);
+        Engine = new SyncEngine(Ororo, Store, Context, Urls, Signer, Libraries, Favorites, new CatalogCache(Ororo), Logger, Time, Owned);
     }
 
     public string Dir { get; }
@@ -225,6 +232,8 @@ public sealed class SyncHarness : IDisposable
 
     public FakeFavorites Favorites { get; } = new();
 
+    public FakeOwned Owned { get; } = new();
+
     public ManualTime Time { get; } = new();
 
     public CapturingLogger<SyncEngine> Logger { get; } = new();
@@ -233,7 +242,12 @@ public sealed class SyncHarness : IDisposable
 
     public string Root => Context.DefaultRootPath;
 
-    public Task<SyncReport> RunAsync(CancellationToken ct = default) => Engine.RunAsync(new Progress<double>(), ct);
+    public async Task<SyncReport> RunAsync(CancellationToken ct = default)
+    {
+        var report = await Engine.RunAsync(new Progress<double>(), ct);
+        await Engine.ScanTask; // the library scan runs in the background
+        return report;
+    }
 
     public List<string> Files() =>
         Directory.Exists(Root)

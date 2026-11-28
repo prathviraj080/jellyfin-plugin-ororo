@@ -60,6 +60,13 @@ public sealed class PlaybackCache
         }
     }
 
+    /// <summary>Whether a successful, unexpired entry is cached (a request would not reach Ororo).</summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="id">The id.</param>
+    /// <returns>True if cached.</returns>
+    public bool IsCached(string kind, int id) =>
+        _entries.TryGetValue((kind, id), out var e) && e.Expires > _time.GetUtcNow() && e.Task.IsCompletedSuccessfully;
+
     /// <summary>Drops a cached entry (e.g. after Ororo rejected its URL).</summary>
     /// <param name="kind">The kind.</param>
     /// <param name="id">The id.</param>

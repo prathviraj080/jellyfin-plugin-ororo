@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<!-- written by jellyfin-plugin-ororo -->
 <episodedetails>
   <title>Double Bill</title>
   <showtitle>The Loudest Example</showtitle>
@@ -8,4 +9,15 @@
   <plot>Two in one.</plot>
   <aired>2019-07-15</aired>
   <uniqueid type="ororo" default="true">episode-51818</uniqueid>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <codec>h264</codec>
+      </video>
+      <audio>
+        <codec>aac</codec>
+        <channels>2</channels>
+      </audio>
+    </streamdetails>
+  </fileinfo>
 </episodedetails>

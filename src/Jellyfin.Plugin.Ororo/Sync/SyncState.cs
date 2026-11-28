@@ -36,6 +36,9 @@ public sealed class SyncState
     /// <summary>Gets or sets a fingerprint of the signing secret used (not the secret).</summary>
     public string? SignerFingerprint { get; set; }
 
+    /// <summary>Gets or sets the NFO render version the files were written with (template + NFO-affecting settings).</summary>
+    public string? RenderVersion { get; set; }
+
     /// <summary>Gets or sets the last run's status line.</summary>
     public string? LastStatus { get; set; }
 

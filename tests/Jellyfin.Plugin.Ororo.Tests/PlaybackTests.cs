@@ -207,7 +207,7 @@ public sealed class PlayControllerTests : IDisposable
     private PlayController Controller(string ip = "192.168.1.20")
     {
         var resolver = new StreamResolver(new PlaybackCache(_h.Ororo), NullLogger<StreamResolver>.Instance);
-        var c = new PlayController(_h.Signer, resolver, new PlayRateLimiter(), _h.Context);
+        var c = new PlayController(_h.Signer, resolver, new PlaybackCache(_h.Ororo), null, new PlayRateLimiter(), _h.Context, null);
         c.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() };
         c.HttpContext.Connection.RemoteIpAddress = System.Net.IPAddress.Parse(ip);
         return c;
@@ -247,7 +247,7 @@ public sealed class PlayControllerTests : IDisposable
         var resolver = new StreamResolver(new PlaybackCache(_h.Ororo), NullLogger<StreamResolver>.Instance);
         for (var i = 0; i < 31; i++)
         {
-            var ctl = new PlayController(_h.Signer, resolver, limiter, _h.Context)
+            var ctl = new PlayController(_h.Signer, resolver, new PlaybackCache(_h.Ororo), null, limiter, _h.Context, null)
             {
                 ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() },
             };

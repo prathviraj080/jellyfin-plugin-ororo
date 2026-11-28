@@ -289,6 +289,58 @@ public sealed class SyncEngineTests : IDisposable
     }
 
     [Fact]
+    public async Task Owned_titles_are_not_synced_and_marks_are_written()
+    {
+        _h.Owned.Owned.Imdb.Add("tt0000123"); // "Old Classic" is in the user's own Movies library
+        _h.Owned.Owned.TmdbShows.Add("80443");
+        var r = await _h.RunAsync();
+        Assert.Equal(3 + 2, r.Added);
+        Assert.DoesNotContain(_h.Files(), f => f.Contains("Old Classic", StringComparison.Ordinal) || f.Contains("Loudest", StringComparison.Ordinal));
+        var nfo = File.ReadAllText(Path.Combine(_h.Root, "Movies/Mystery Night (2019) [imdbid-tt7654321]/Mystery Night (2019).nfo"));
+        Assert.Contains("<studio>Ororo.tv</studio>", nfo, StringComparison.Ordinal);
+
+        _h.Context.Configuration.SkipOwnedTitles = false;
+        Assert.Equal(2, (await _h.RunAsync()).Added);
+    }
+
+    [Fact]
+    public async Task Upgrade_removes_jellyfin_written_nfos_and_rewrites_everything_once()
+    {
+        await _h.RunAsync();
+        var folder = Path.Combine(_h.Root, "Movies/Mystery Night (2019) [imdbid-tt7654321]");
+        File.WriteAllText(Path.Combine(folder, "movie.nfo"), "<movie><title>From Jellyfin</title><studio>TOHO</studio></movie>");
+        File.WriteAllText(Path.Combine(folder, "poster.jpg"), "user art");
+        var show = Path.Combine(_h.Root, "Shows/The Loudest Example (2019) [tmdbid-80443]");
+        File.WriteAllText(Path.Combine(show, "Season 01", "season.nfo"), "<season/>");
+        var state = _h.Store.Load();
+        state.RenderVersion = "1|old"; // files written by an older version
+        _h.Store.Save(state);
+        var calls = _h.Ororo.ShowDetailCalls;
+
+        var r = await _h.RunAsync();
+        Assert.False(File.Exists(Path.Combine(folder, "movie.nfo")));
+        Assert.False(File.Exists(Path.Combine(show, "Season 01", "season.nfo")));
+        Assert.True(File.Exists(Path.Combine(folder, "poster.jpg")));
+        Assert.True(File.Exists(Path.Combine(folder, "Mystery Night (2019).nfo")));
+        Assert.Equal(calls + 3, _h.Ororo.ShowDetailCalls); // every show re-rendered once
+        Assert.Contains(r.Messages, m => m.Contains("rewritten", StringComparison.Ordinal));
+        Assert.Equal(0, (await _h.RunAsync()).FilesWritten); // and then it's stable again
+    }
+
+    [Fact]
+    public async Task Toggling_the_mark_rewrites_unchanged_shows()
+    {
+        _h.Context.Configuration.MarkOroroTitles = false;
+        await _h.RunAsync();
+        var tvshow = Path.Combine(_h.Root, "Shows/Ended Comedy (2005)/tvshow.nfo");
+        Assert.DoesNotContain("Ororo.tv", File.ReadAllText(tvshow), StringComparison.Ordinal);
+        _h.Context.Configuration.MarkOroroTitles = true;
+        await _h.RunAsync();
+        Assert.Contains("<studio>Ororo.tv</studio>", File.ReadAllText(tvshow), StringComparison.Ordinal);
+        Assert.True(Jellyfin.Plugin.Ororo.Sync.NfoWriter.IsOurs(tvshow));
+    }
+
+    [Fact]
     public async Task Not_configured()
     {
         _h.Context.Configuration.Password = "";

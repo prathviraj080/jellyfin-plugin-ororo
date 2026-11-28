@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<!-- written by jellyfin-plugin-ororo -->
 <movie>
   <title>The Example Bros. Movie</title>
   <year>2023</year>
@@ -11,6 +12,20 @@
   <runtime>92</runtime>
   <uniqueid type="imdb" default="true">tt6718170</uniqueid>
   <uniqueid type="ororo">movie-7578</uniqueid>
+  <fileinfo>
+    <streamdetails>
+      <video>
+        <codec>h264</codec>
+        <width>1920</width>
+        <height>1080</height>
+        <durationinseconds>5520</durationinseconds>
+      </video>
+      <audio>
+        <codec>aac</codec>
+        <channels>2</channels>
+      </audio>
+    </streamdetails>
+  </fileinfo>
   <thumb aspect="poster">https://front.ororo.tv/uploads/movie/poster/7578/p.jpg</thumb>
   <fanart>
     <thumb>https://uploads.ororo-mirror.tv/uploads/movie/backdrop/7578/b.jpg</thumb>

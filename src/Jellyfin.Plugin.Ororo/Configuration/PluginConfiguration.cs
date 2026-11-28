@@ -76,6 +76,19 @@ public enum PlaybackQuality
     Max480,
 }
 
+/// <summary>How the play endpoint hands the stream to the player.</summary>
+public enum PlaybackDelivery
+{
+    /// <summary>Proxy when the play URL is plain http (ExoPlayer clients refuse http→https redirects), redirect when it's https.</summary>
+    Auto,
+
+    /// <summary>Stream through Jellyfin. Works with every client; uses the server's bandwidth (~6 Mbit/s per 1080p stream).</summary>
+    Proxy,
+
+    /// <summary>302 to Ororo's CDN. Lowest server load; needs clients that follow the redirect (or an https play URL).</summary>
+    Redirect,
+}
+
 /// <summary>How the plugin works out the base URL written into .strm files.</summary>
 public enum BaseUrlMode
 {
@@ -188,11 +201,20 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether titles a Jellyfin user has favourited stay synced (Phase 2 preset).</summary>
     public bool KeepJellyfinFavorites { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether titles already in the user's other libraries are skipped (IMDb/TMDB match).</summary>
+    public bool SkipOwnedTitles { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether NFOs mark titles with the studio and tag "Ororo.tv".</summary>
+    public bool MarkOroroTitles { get; set; } = true;
+
     /// <summary>Gets or sets the maximum number of new titles per run; 0 = unlimited.</summary>
     public int MaxTitlesPerRun { get; set; } = 500;
 
     /// <summary>Gets or sets the stream quality.</summary>
     public PlaybackQuality Quality { get; set; } = PlaybackQuality.Best;
+
+    /// <summary>Gets or sets how streams are delivered.</summary>
+    public PlaybackDelivery Delivery { get; set; } = PlaybackDelivery.Auto;
 
     /// <summary>Gets or sets the managed root. Empty = <c>&lt;Jellyfin data&gt;/ororo</c>.</summary>
     public string RootPath { get; set; } = string.Empty;

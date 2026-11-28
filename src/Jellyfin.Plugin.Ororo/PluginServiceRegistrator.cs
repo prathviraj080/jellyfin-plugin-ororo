@@ -6,6 +6,7 @@ using Jellyfin.Plugin.Ororo.Subtitles;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Controller.Subtitles;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Ororo.Client;
@@ -26,6 +27,15 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
             // Per-request timeouts are applied by OroroClient.
             c.Timeout = Timeout.InfiniteTimeSpan;
         });
+
+        serviceCollection.AddHttpClient(StreamProxy.HttpClientName, c => c.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                ConnectTimeout = TimeSpan.FromSeconds(15),
+                AllowAutoRedirect = true,
+                AutomaticDecompression = System.Net.DecompressionMethods.None,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+            });
 
         serviceCollection.AddSingleton<IPluginContext, PluginContext>();
         serviceCollection.AddSingleton(sp => OroroClientOptions.FromEnvironment(sp.GetRequiredService<IPluginContext>().Version));
@@ -62,10 +72,13 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton(sp => new CatalogCache(sp.GetRequiredService<IOroroClient>()));
         serviceCollection.AddSingleton(sp => new PlaybackCache(sp.GetRequiredService<IOroroClient>()));
         serviceCollection.AddSingleton<StreamResolver>();
+        serviceCollection.AddSingleton<StreamProxy>();
         serviceCollection.AddSingleton(_ => new PlayRateLimiter());
         serviceCollection.AddSingleton<IServerUrlProvider, ServerUrlProvider>();
         serviceCollection.AddSingleton<ILibraryGateway, LibraryGateway>();
-        serviceCollection.AddSingleton<IFavoritesSource, ItemLookup>();
+        serviceCollection.AddSingleton<ItemLookup>();
+        serviceCollection.AddSingleton<IFavoritesSource>(sp => sp.GetRequiredService<ItemLookup>());
+        serviceCollection.AddSingleton<IOwnedTitlesSource>(sp => sp.GetRequiredService<ItemLookup>());
         serviceCollection.AddSingleton<ISyncTrigger, SyncTrigger>();
         serviceCollection.AddSingleton(sp => new SyncEngine(
             sp.GetRequiredService<IOroroClient>(),
@@ -76,7 +89,12 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
             sp.GetRequiredService<ILibraryGateway>(),
             sp.GetRequiredService<IFavoritesSource>(),
             sp.GetRequiredService<CatalogCache>(),
-            sp.GetRequiredService<ILogger<SyncEngine>>()));
+            sp.GetRequiredService<ILogger<SyncEngine>>(),
+            TimeProvider.System,
+            sp.GetRequiredService<IOwnedTitlesSource>()));
         serviceCollection.AddSingleton<ISubtitleProvider, OroroSubtitleProvider>();
+
+        // Subtitles at playback start (not during scans): a filter on /Items/{id}/PlaybackInfo.
+        serviceCollection.Configure<MvcOptions>(o => o.Filters.Add<PlaybackSubtitleFilter>());
     }
 }

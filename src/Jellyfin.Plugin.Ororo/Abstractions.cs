@@ -97,6 +97,15 @@ public interface IFavoritesSource
     IReadOnlyCollection<string> GetFavoriteOroroIds();
 }
 
+/// <summary>Finds titles the user already has in other libraries.</summary>
+public interface IOwnedTitlesSource
+{
+    /// <summary>Gets the ids of movies and series in libraries outside <paramref name="root"/>.</summary>
+    /// <param name="root">The managed root.</param>
+    /// <returns>The ids.</returns>
+    Catalog.OwnedTitles GetOwnedTitles(string root);
+}
+
 /// <summary>Queues the sync task.</summary>
 public interface ISyncTrigger
 {

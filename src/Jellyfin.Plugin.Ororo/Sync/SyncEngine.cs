@@ -25,9 +25,13 @@ public sealed class SyncEngine : IDisposable
     private readonly ILibraryGateway _libraries;
     private readonly IFavoritesSource _favorites;
     private readonly CatalogCache _catalog;
+    private readonly IOwnedTitlesSource? _owned;
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2213:Disposable fields should be disposed", Justification = "Disposing it at shutdown made an unwinding sync throw; see Dispose.")]
     private readonly SemaphoreSlim _running = new(1, 1);
+    private readonly Lock _scanLock = new();
+    private bool _scanAgain;
 
     /// <summary>Initializes a new instance of the <see cref="SyncEngine"/> class.</summary>
     /// <param name="client">Ororo client.</param>
@@ -40,6 +44,7 @@ public sealed class SyncEngine : IDisposable
     /// <param name="catalog">Catalogue cache.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="time">Time source.</param>
+    /// <param name="owned">Owned-titles source (null: never skip).</param>
     public SyncEngine(
         IOroroClient client,
         ISyncStateStore store,
@@ -50,8 +55,10 @@ public sealed class SyncEngine : IDisposable
         IFavoritesSource favorites,
         CatalogCache catalog,
         ILogger<SyncEngine> logger,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        IOwnedTitlesSource? owned = null)
     {
+        _owned = owned;
         _client = client;
         _store = store;
         _context = context;
@@ -66,6 +73,12 @@ public sealed class SyncEngine : IDisposable
 
     /// <summary>Gets a value indicating whether a run is in progress.</summary>
     public bool IsRunning => _running.CurrentCount == 0;
+
+    /// <summary>Gets a value indicating whether Jellyfin is still scanning the Ororo libraries after a run.</summary>
+    public bool ScanInProgress => !ScanTask.IsCompleted;
+
+    /// <summary>Gets the current (or last) background library scan.</summary>
+    public Task ScanTask { get; private set; } = Task.CompletedTask;
 
     /// <summary>Runs one sync.</summary>
     /// <param name="progress">Progress 0–100.</param>
@@ -89,7 +102,46 @@ public sealed class SyncEngine : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _running.Dispose();
+    /// <remarks>
+    /// The run gate is deliberately not disposed: Jellyfin disposes singletons at shutdown while a sync may still be
+    /// unwinding, and releasing a disposed SemaphoreSlim throws (seen on the live server). It holds no OS handle.
+    /// </remarks>
+    public void Dispose()
+    {
+    }
+
+    private void StartScan(string root)
+    {
+        lock (_scanLock)
+        {
+            if (!ScanTask.IsCompleted)
+            {
+                _scanAgain = true; // coalesce: one more pass after the current one
+                return;
+            }
+
+            ScanTask = Task.Run(async () =>
+            {
+                do
+                {
+                    lock (_scanLock)
+                    {
+                        _scanAgain = false;
+                    }
+
+                    try
+                    {
+                        await _libraries.RefreshOroroLibrariesAsync(root, CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning("Ororo: library scan failed: {Error}", ex.Message);
+                    }
+                }
+                while (Volatile.Read(ref _scanAgain));
+            });
+        }
+    }
 
     private static string StrmPath(string folder, string fileBase) => folder + "/" + fileBase + ".strm";
 
@@ -200,10 +252,39 @@ public sealed class SyncEngine : IDisposable
             _logger.LogInformation("Ororo: play URL base or signing key changed; rewriting .strm files.");
         }
 
+        // NFO render version: when the template or an NFO-affecting setting changes, every NFO is rewritten once
+        // (including shows that didn't change on Ororo, and titles in their grace period), and NFOs that this plugin
+        // didn't write (e.g. Jellyfin's own movie.nfo, which shadows ours) are removed from the managed folders.
+        var renderVersion = string.Create(CultureInfo.InvariantCulture, $"{NfoWriter.TemplateVersion}|mark={config.MarkOroroTitles}|art={config.WriteOroroArtwork}");
+        var renderChanged = state.ManagedTitles > 0 && !string.Equals(state.RenderVersion, renderVersion, StringComparison.Ordinal);
+        if (renderChanged)
+        {
+            _logger.LogInformation("Ororo: NFO format or settings changed; rewriting all NFO files once.");
+            report.AddMessage("NFO format or settings changed: all NFO files are rewritten in this run.");
+            RemoveForeignNfos(state, writer);
+        }
+
         // 2. Selection.
         var favorites = config.KeepJellyfinFavorites ? _favorites.GetFavoriteOroroIds() : (IReadOnlyCollection<string>)[];
-        var movieSelection = Select(TitleKind.Movie, movies, config, state.Movies.ToDictionary(kv => ParseKey(kv.Key), kv => kv.Value.FirstUnselectedUtc), favorites, now);
-        var showSelection = Select(TitleKind.Show, shows, config, state.Shows.ToDictionary(kv => ParseKey(kv.Key), kv => kv.Value.FirstUnselectedUtc), favorites, now);
+        var owned = OwnedTitles.None;
+        if (config.SkipOwnedTitles && _owned is not null)
+        {
+            try
+            {
+                owned = _owned.GetOwnedTitles(writer.Root);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning("Ororo: could not read your other libraries to skip owned titles: {Error}", ex.Message);
+            }
+        }
+
+        var movieSelection = Select(TitleKind.Movie, movies, config, state.Movies.ToDictionary(kv => ParseKey(kv.Key), kv => kv.Value.FirstUnselectedUtc), favorites, now, owned);
+        var showSelection = Select(TitleKind.Show, shows, config, state.Shows.ToDictionary(kv => ParseKey(kv.Key), kv => kv.Value.FirstUnselectedUtc), favorites, now, owned);
+        if (movieSelection.OwnedCount + showSelection.OwnedCount > 0)
+        {
+            _logger.LogInformation("Ororo: skipping {Movies} movies and {Shows} shows you already have in other libraries.", movieSelection.OwnedCount, showSelection.OwnedCount);
+        }
 
         var newMovies = movieSelection.Desired.Count(m => !state.Movies.ContainsKey(Key(m.Id)));
         var newShows = showSelection.Desired.Count(s => !state.Shows.ContainsKey(Key(s.Id)));
@@ -225,10 +306,10 @@ public sealed class SyncEngine : IDisposable
         try
         {
             // 3. Movies.
-            SyncMovies(movieSelection, state, writer, baseUrl, strmChanged, config.WriteOroroArtwork, ref movieBudget, report, Step, ct);
+            SyncMovies(movieSelection, movies ?? [], state, writer, baseUrl, strmChanged, renderChanged, config.WriteOroroArtwork, ref movieBudget, report, Step, ct);
 
             // 4. Shows.
-            await SyncShowsAsync(showSelection, state, writer, baseUrl, strmChanged, showBudget, report, Step, ct).ConfigureAwait(false);
+            await SyncShowsAsync(showSelection, shows ?? [], state, writer, baseUrl, strmChanged, renderChanged, showBudget, report, Step, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -293,6 +374,7 @@ public sealed class SyncEngine : IDisposable
                 {
                     writer.DeleteFolder(ms.Path);
                     report.Removed++;
+                    report.RemovedTitles.Add("movie " + Key(id) + " " + ms.Name);
                     _logger.LogDebug("Ororo: removed movie {Id} ({Name})", id, ms.Name);
                 }
             }
@@ -303,6 +385,7 @@ public sealed class SyncEngine : IDisposable
                 {
                     writer.DeleteFolder(ss.Path);
                     report.Removed++;
+                    report.RemovedTitles.Add("show " + Key(id) + " " + ss.Name);
                     _logger.LogDebug("Ororo: removed show {Id} ({Name})", id, ss.Name);
                 }
             }
@@ -323,23 +406,17 @@ public sealed class SyncEngine : IDisposable
 
         state.BaseUrl = baseUrl;
         state.SignerFingerprint = fingerprint;
+        state.RenderVersion = renderVersion;
         state.LastSuccessUtc = _time.GetUtcNow().UtcDateTime;
         report.FilesWritten = writer.FilesWritten;
         _store.Save(state);
         progress.Report(95);
 
-        // 6. Refresh only the Ororo libraries.
+        // 6. Scan only the Ororo libraries, in the background: the run is done once the files are written. Jellyfin's
+        // scan of a first batch can take 20 minutes on a small NAS (seen live), and the sync shouldn't sit at 95%.
         if (report.Changed)
         {
-            try
-            {
-                await _libraries.RefreshOroroLibrariesAsync(writer.Root, ct).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                report.AddMessage("Library refresh failed: " + ex.Message);
-                _logger.LogWarning("Ororo: library refresh failed: {Error}", ex.Message);
-            }
+            StartScan(writer.Root);
         }
 
         progress.Report(100);
@@ -364,7 +441,8 @@ public sealed class SyncEngine : IDisposable
         PluginConfiguration config,
         Dictionary<int, DateTime?> synced,
         IReadOnlyCollection<string> favorites,
-        DateTime now)
+        DateTime now,
+        OwnedTitles owned)
     {
         var prefix = kind == TitleKind.Movie ? "movie-" : "show-";
         var keep = favorites
@@ -379,6 +457,7 @@ public sealed class SyncEngine : IDisposable
             AlwaysInclude = (config.AlwaysInclude ?? []).Where(t => t.Kind == kind).Select(t => t.Id).ToHashSet(),
             AlwaysExclude = (config.AlwaysExclude ?? []).Where(t => t.Kind == kind).Select(t => t.Id).ToHashSet(),
             KeepIfSynced = keep,
+            Owned = owned,
             Synced = synced,
             NowUtc = now,
             GraceDays = config.RemovalGraceDays,
@@ -387,10 +466,12 @@ public sealed class SyncEngine : IDisposable
 
     private void SyncMovies(
         SelectionResult selection,
+        IReadOnlyList<Movie> catalog,
         SyncState state,
         LibraryWriter writer,
         string baseUrl,
         bool strmChanged,
+        bool renderChanged,
         bool artwork,
         ref int budget,
         SyncReport report,
@@ -425,7 +506,7 @@ public sealed class SyncEngine : IDisposable
                     ? old.File!
                     : Naming.MovieFileBase(movie);
                 var strm = Encoding.UTF8.GetBytes(_signer.BuildPlayUrl(baseUrl, PlayKind.Movie, movie.Id));
-                var nfo = NfoWriter.Movie(movie, artwork);
+                var nfo = NfoWriter.Movie(movie, artwork, _context.Configuration.MarkOroroTitles);
                 var hash = LibraryWriter.Hash(strm, nfo);
 
                 var upToDate = sameFolder && old!.Hash == hash && old.File == fileBase
@@ -450,6 +531,7 @@ public sealed class SyncEngine : IDisposable
                     if (old is null)
                     {
                         report.Added++;
+                        report.AddedTitles.Add("movie " + movie.Id.ToString(CultureInfo.InvariantCulture) + " " + movie.Name);
                     }
                     else if (wrote)
                     {
@@ -480,27 +562,77 @@ public sealed class SyncEngine : IDisposable
             step();
         }
 
-        // Retained titles keep their files, but their play URLs must follow a base-URL or key change.
-        if (strmChanged)
+        // Retained titles keep their files, but their play URLs follow a base-URL or key change, and their NFOs a
+        // render-version change.
+        if (strmChanged || renderChanged)
         {
+            var byId = renderChanged ? catalog.GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First()) : [];
             foreach (var id in selection.Retained)
             {
-                if (state.Movies.TryGetValue(Key(id), out var ms) && !string.IsNullOrEmpty(ms.File))
+                if (!state.Movies.TryGetValue(Key(id), out var ms) || string.IsNullOrEmpty(ms.File))
                 {
-                    var strm = Encoding.UTF8.GetBytes(_signer.BuildPlayUrl(baseUrl, PlayKind.Movie, id));
-                    writer.Write(StrmPath(ms.Path, ms.File), strm);
-                    ms.Hash = string.Empty;
+                    continue;
+                }
+
+                if (strmChanged)
+                {
+                    writer.Write(StrmPath(ms.Path, ms.File), Encoding.UTF8.GetBytes(_signer.BuildPlayUrl(baseUrl, PlayKind.Movie, id)));
+                }
+
+                if (renderChanged && byId.TryGetValue(id, out var movie))
+                {
+                    writer.Write(NfoPath(ms.Path, ms.File), NfoWriter.Movie(movie, artwork, _context.Configuration.MarkOroroTitles));
+                }
+
+                ms.Hash = string.Empty;
+            }
+        }
+    }
+
+    private void RemoveForeignNfos(SyncState state, LibraryWriter writer)
+    {
+        var removed = 0;
+        var folders = state.Movies.Values.Select(m => m.Path).Concat(state.Shows.Values.Select(s => s.Path)).Where(p => !string.IsNullOrEmpty(p));
+        foreach (var folder in folders)
+        {
+            string full;
+            try
+            {
+                full = writer.Resolve(folder);
+            }
+            catch (InvalidOperationException)
+            {
+                continue;
+            }
+
+            if (!Directory.Exists(full))
+            {
+                continue;
+            }
+
+            foreach (var nfo in Directory.EnumerateFiles(full, "*.nfo", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            {
+                if (!NfoWriter.IsOurs(nfo) && writer.DeleteFile(Path.GetRelativePath(writer.Root, nfo)))
+                {
+                    removed++;
                 }
             }
+        }
+
+        if (removed > 0)
+        {
+            _logger.LogInformation("Ororo: removed {Count} NFO files in the Ororo folders that this plugin didn't write (e.g. Jellyfin's movie.nfo).", removed);
         }
     }
 
     private async Task SyncShowsAsync(
         SelectionResult selection,
+        IReadOnlyList<Show> catalog,
         SyncState state,
         LibraryWriter writer,
         string baseUrl,
         bool strmChanged,
+        bool renderChanged,
         int budget,
         SyncReport report,
         Action step,
@@ -529,6 +661,7 @@ public sealed class SyncEngine : IDisposable
 
             var folder = Naming.ShowsFolder + "/" + names[show.Id];
             var fetch = old is null
+                        || renderChanged
                         || old.NewestVideo != show.NewestVideo
                         || old.UpdatedAt != show.UpdatedAt
                         || !string.Equals(old.Path, folder, StringComparison.Ordinal)
@@ -598,13 +731,25 @@ public sealed class SyncEngine : IDisposable
                 }
             }).ConfigureAwait(false);
 
-        if (strmChanged)
+        if (strmChanged || renderChanged)
         {
+            var byId = renderChanged ? catalog.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First()) : [];
             foreach (var id in selection.Retained)
             {
-                if (state.Shows.TryGetValue(Key(id), out var ss))
+                if (!state.Shows.TryGetValue(Key(id), out var ss))
+                {
+                    continue;
+                }
+
+                if (strmChanged)
                 {
                     RewriteEpisodeStrms(ss, writer, baseUrl);
+                }
+
+                if (renderChanged && byId.TryGetValue(id, out var show))
+                {
+                    writer.Write(ss.Path + "/tvshow.nfo", NfoWriter.Show(show, _context.Configuration.WriteOroroArtwork, _context.Configuration.MarkOroroTitles));
+                    ss.Hash = string.Empty;
                 }
             }
         }
@@ -641,7 +786,7 @@ public sealed class SyncEngine : IDisposable
         var wrote = false;
         var sameFolder = old is not null && string.Equals(old.Path, folder, StringComparison.Ordinal);
 
-        var showNfo = NfoWriter.Show(detail, artwork);
+        var showNfo = NfoWriter.Show(detail, artwork, _context.Configuration.MarkOroroTitles);
         wrote |= writer.Write(folder + "/tvshow.nfo", showNfo) == WriteOutcome.Written;
 
         var showTitle = detail.Name ?? listItem.Name ?? string.Empty;
@@ -658,7 +803,7 @@ public sealed class SyncEngine : IDisposable
             var key = Key(episode.Id);
             var rel = episodeNames[episode.Id];
             var strm = Encoding.UTF8.GetBytes(_signer.BuildPlayUrl(baseUrl, PlayKind.Episode, episode.Id));
-            var nfo = NfoWriter.Episode(episode, slot, showTitle);
+            var nfo = NfoWriter.Episode(episode, slot, showTitle, listItem.Length ?? detail.Length);
             var hash = LibraryWriter.Hash(strm, nfo);
             oldEpisodes.TryGetValue(key, out var oldEpisode);
 
@@ -719,6 +864,7 @@ public sealed class SyncEngine : IDisposable
         if (old is null)
         {
             report.Added++;
+            report.AddedTitles.Add("show " + listItem.Id.ToString(CultureInfo.InvariantCulture) + " " + listItem.Name);
         }
         else if (wrote)
         {
@@ -771,6 +917,16 @@ public sealed class SyncEngine : IDisposable
         if (completed)
         {
             _logger.LogInformation("{Summary}", report.Summary());
+            if (report.AddedTitles.Count > 0)
+            {
+                _logger.LogInformation("Ororo sync added: {Titles}{More}", string.Join("; ", report.AddedTitles.Take(20)), report.AddedTitles.Count > 20 ? " …" : string.Empty);
+            }
+
+            if (report.RemovedTitles.Count > 0)
+            {
+                _logger.LogInformation("Ororo sync removed: {Titles}{More}", string.Join("; ", report.RemovedTitles.Take(20)), report.RemovedTitles.Count > 20 ? " …" : string.Empty);
+            }
+
             if (report.Pending > 0)
             {
                 _logger.LogInformation("Ororo sync: {Pending} new titles wait for the next runs.", report.Pending);

@@ -99,6 +99,13 @@ public sealed class SubtitleProviderTests : IDisposable
     }
 
     [Fact]
+    public void Jellyfin_subtitle_id_matches_what_12_4_returns()
+    {
+        // Observed from GET /Items/{id}/RemoteSearch/Subtitles/eng on jellyfin/jellyfin:12.4.
+        Assert.Equal("3d77f97150c65bafcd08c9131c90fac1_movie-1006-en", Jellyfin.Plugin.Ororo.JellyfinApi.PlaybackSubtitleFilter.JellyfinSubtitleId("movie-1006-en"));
+    }
+
+    [Fact]
     public void Subtitle_ids_round_trip()
     {
         Assert.Equal(("episode", 5, "pt-BR", 2), OroroSubtitleProvider.ParseSubtitleId(OroroSubtitleProvider.BuildSubtitleId("episode", 5, "pt-BR", 2)));

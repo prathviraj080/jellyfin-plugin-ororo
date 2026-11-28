@@ -146,6 +146,16 @@ public class NfoWriterTests
     }
 
     [Fact]
+    public void Mark_adds_studio_and_tag()
+    {
+        var text = Text(NfoWriter.Movie(new Movie { Id = 1, Name = "X" }, artwork: false, mark: true));
+        Assert.Contains("<studio>Ororo.tv</studio>", text, StringComparison.Ordinal);
+        Assert.Contains("<tag>Ororo.tv</tag>", text, StringComparison.Ordinal);
+        Assert.Contains("<tag>Ororo.tv</tag>", Text(NfoWriter.Show(new Show { Id = 1, Name = "S" }, artwork: false, mark: true)), StringComparison.Ordinal);
+        Assert.DoesNotContain("<genre>Ororo", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Control_characters_are_stripped()
     {
         var text = Text(NfoWriter.Movie(new Movie { Id = 1, Name = "Bad\u0001Name\u0000", Desc = "ok\u000B" }, artwork: false));

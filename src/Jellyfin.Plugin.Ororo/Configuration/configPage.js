@@ -108,7 +108,10 @@ export default function (view) {
         writeSelection('Shows', c.shows);
         $('#OroroMaxPerRun').value = c.maxTitlesPerRun;
         $('#OroroKeepFavorites').checked = !!c.keepJellyfinFavorites;
+        $('#OroroSkipOwned').checked = c.skipOwnedTitles !== false;
+        $('#OroroMark').checked = c.markOroroTitles !== false;
         $('#OroroQuality').value = c.quality || 'Best';
+        $('#OroroDelivery').value = c.delivery || 'Auto';
         $('#OroroBaseUrlMode').value = c.baseUrlMode || 'Auto';
         $('#OroroCustomBaseUrl').value = c.customBaseUrl || '';
         $('#OroroArtwork').checked = c.writeOroroArtwork !== false;
@@ -128,7 +131,10 @@ export default function (view) {
         shows: readSelection('Shows'),
         maxTitlesPerRun: num($('#OroroMaxPerRun').value) || 0,
         keepJellyfinFavorites: $('#OroroKeepFavorites').checked,
+        skipOwnedTitles: $('#OroroSkipOwned').checked,
+        markOroroTitles: $('#OroroMark').checked,
         quality: $('#OroroQuality').value,
+        delivery: $('#OroroDelivery').value,
         baseUrlMode: $('#OroroBaseUrlMode').value,
         customBaseUrl: $('#OroroCustomBaseUrl').value.trim(),
         writeOroroArtwork: $('#OroroArtwork').checked,
@@ -144,9 +150,10 @@ export default function (view) {
         $('#OroroAutoUrl').textContent = 'Play links use: ' + s.baseUrl + (s.baseUrl !== s.autoBaseUrl ? ' (Auto would use ' + s.autoBaseUrl + ')' : '');
         $('#OroroStatus').innerHTML =
             (s.running ? '<strong>Sync running…</strong><br>' : '') +
+            (s.scanning ? '<strong>Jellyfin is scanning the Ororo libraries</strong> (new titles appear as it goes; on a small server the first batch can take a while).<br>' : '') +
             'Last result: ' + esc(s.lastStatus || 'never run') + '<br>' +
             'Synced: ' + s.movies + ' movies, ' + s.shows + ' shows, ' + s.episodes + ' episodes' +
-            (s.lastSuccessUtc ? '<br>Last completed: ' + esc(new Date(s.lastSuccessUtc).toLocaleString()) : '') +
+            (s.lastSuccessUtc ? '<br>Last sync finished: ' + esc(new Date(s.lastSuccessUtc).toLocaleString()) : '') +
             (last && last.pending ? '<br>' + last.pending + ' new titles wait for the next runs.' : '');
         $('#OroroGuard').textContent = s.lastGuardBlock ? 'Removals blocked by the safety guard: ' + s.lastGuardBlock : '';
         $('#OroroAccept').style.display = s.lastGuardBlock && s.lastGuardBlock.indexOf('shrank') >= 0 ? '' : 'none';
@@ -210,8 +217,9 @@ export default function (view) {
         save().then(() => api('Preview')).then((p) => {
             if (!p.ok) { out.textContent = p.message; return; }
             const parts = [];
-            if (p.movies) parts.push(`Movies: ${p.movies.selected} of ${p.movies.catalog} selected (${p.movies.matching} match the filters), ${p.movies.toAdd} to add.`);
-            if (p.shows) parts.push(`Shows: ${p.shows.selected} of ${p.shows.catalog} selected (${p.shows.matching} match the filters), ${p.shows.toAdd} to add` +
+            const ownedNote = (k) => (k.owned ? `, ${k.owned} skipped because you already have them` : '');
+            if (p.movies) parts.push(`Movies: ${p.movies.selected} of ${p.movies.catalog} selected (${p.movies.matching} match the filters${ownedNote(p.movies)}), ${p.movies.toAdd} to add.`);
+            if (p.shows) parts.push(`Shows: ${p.shows.selected} of ${p.shows.catalog} selected (${p.shows.matching} match the filters${ownedNote(p.shows)}), ${p.shows.toAdd} to add` +
                 (p.shows.episodeEstimate != null ? `, about ${p.shows.episodeEstimate} episodes.` : '.'));
             const toAdd = (p.movies ? p.movies.toAdd : 0) + (p.shows ? p.shows.toAdd : 0);
             if (p.maxTitlesPerRun > 0 && toAdd > p.maxTitlesPerRun) parts.push(`At ${p.maxTitlesPerRun} new titles per run, the first sync takes about ${Math.ceil(toAdd / p.maxTitlesPerRun)} runs.`);
@@ -262,7 +270,7 @@ export default function (view) {
             Dashboard.hideLoadingMsg();
             const created = (r.created || []).join(', ');
             const existing = (r.existing || []).join(', ');
-            Dashboard.alert((created ? 'Created: ' + created + '. ' : '') + (existing ? 'Already there: ' + existing + '. ' : '') + 'Now press Sync now (or wait for the nightly sync at 03:00).');
+            Dashboard.alert((created ? 'Created: ' + created + '. ' : '') + (existing ? 'Already there: ' + existing + '. ' : '') + 'Now press Sync now (or wait for the nightly sync at 03:00).\n\nThen restart your Jellyfin apps (e.g. Wholphin: force stop and reopen) so the new libraries appear in their menus.');
             return loadStatus();
         }).catch((e) => failMessage(e).then((msg) => {
             Dashboard.hideLoadingMsg();

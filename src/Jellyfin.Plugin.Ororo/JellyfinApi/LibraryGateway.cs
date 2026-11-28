@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Jellyfin.Data.Enums;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
@@ -23,14 +24,17 @@ public sealed class LibraryGateway : ILibraryGateway
 
     private readonly ILibraryManager _libraryManager;
     private readonly IFileSystem _fileSystem;
+    private readonly IPluginContext _context;
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new instance of the <see cref="LibraryGateway"/> class.</summary>
     /// <param name="libraryManager">Library manager.</param>
     /// <param name="fileSystem">File system.</param>
+    /// <param name="context">Plugin context.</param>
     /// <param name="logger">Logger.</param>
-    public LibraryGateway(ILibraryManager libraryManager, IFileSystem fileSystem, ILogger<LibraryGateway> logger)
+    public LibraryGateway(ILibraryManager libraryManager, IFileSystem fileSystem, IPluginContext context, ILogger<LibraryGateway> logger)
     {
+        _context = context;
         _libraryManager = libraryManager;
         _fileSystem = fileSystem;
         _logger = logger;
@@ -67,6 +71,7 @@ public sealed class LibraryGateway : ILibraryGateway
             if (match is not null)
             {
                 existing.Add(match.Name);
+                RepairOroroLibraries(root);
                 continue;
             }
 
@@ -96,6 +101,7 @@ public sealed class LibraryGateway : ILibraryGateway
         // is a no-op and ProviderManager.QueueRefresh didn't pick up new files, because the physical folder items
         // only exist once the aggregate root has been validated. So: validate the root non-recursively (cheap: it
         // only checks the top-level library folders), then scan each Ororo folder recursively.
+        RepairOroroLibraries(root);
         var ours = _libraryManager.GetVirtualFolders().Where(f => (f.Locations ?? []).Any(l => IsInside(root, l))).ToList();
         var locations = ours
             .SelectMany(f => f.Locations ?? [])
@@ -141,6 +147,55 @@ public sealed class LibraryGateway : ILibraryGateway
         }
 
         _logger.LogInformation("Ororo: scanned {Count} Ororo library folders", count);
+        await ApplyMarksAsync(root, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Keeps "Ororo.tv" as the FIRST studio and as a tag on Ororo movies and series. NFO import adds it, but when
+    /// TMDB data is merged it ends up last (seen live); some clients truncate the studio line.
+    /// </summary>
+    /// <param name="root">The managed root.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>A task.</returns>
+    public async Task ApplyMarksAsync(string root, CancellationToken cancellationToken)
+    {
+        var mark = _context.Configuration.MarkOroroTitles;
+        var updated = 0;
+        var items = _libraryManager.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = [BaseItemKind.Movie, BaseItemKind.Series],
+            Recursive = true,
+            IsVirtualItem = false,
+        });
+        foreach (var item in items)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrEmpty(item.Path) || !Sync.SafetyGuard.IsUnder(root, item.Path))
+            {
+                continue;
+            }
+
+            var studios = item.Studios ?? [];
+            var tags = item.Tags ?? [];
+            var others = studios.Where(x => !string.Equals(x, Sync.NfoWriter.SourceMark, StringComparison.OrdinalIgnoreCase)).ToArray();
+            var otherTags = tags.Where(x => !string.Equals(x, Sync.NfoWriter.SourceMark, StringComparison.OrdinalIgnoreCase)).ToArray();
+            string[] wantStudios = mark ? [Sync.NfoWriter.SourceMark, .. others] : others;
+            string[] wantTags = mark ? [.. otherTags, Sync.NfoWriter.SourceMark] : otherTags;
+            if (studios.SequenceEqual(wantStudios, StringComparer.Ordinal) && tags.SequenceEqual(wantTags, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            item.Studios = wantStudios;
+            item.Tags = wantTags;
+            await item.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken).ConfigureAwait(false);
+            updated++;
+        }
+
+        if (updated > 0)
+        {
+            _logger.LogInformation("Ororo: {Action} the Ororo.tv studio/tag on {Count} titles.", mark ? "set" : "removed", updated);
+        }
     }
 
     private static LibraryOptions BuildOptions(LibraryOptions? template, string path)
@@ -157,17 +212,71 @@ public sealed class LibraryGateway : ILibraryGateway
         options.ExtractChapterImagesDuringLibraryScan = false;
         options.EnableTrickplayImageExtraction = false;
         options.SaveSubtitlesWithMedia = false;
+        ApplyOwnSettings(options);
         options.DisabledLocalMetadataReaders = (options.DisabledLocalMetadataReaders ?? [])
             .Where(r => !r.Contains("Nfo", StringComparison.OrdinalIgnoreCase)).ToArray();
         options.SubtitleFetcherOrder = new[] { SubtitleProviderName }
             .Concat((options.SubtitleFetcherOrder ?? []).Where(n => n != SubtitleProviderName)).ToArray();
         options.DisabledSubtitleFetchers = (options.DisabledSubtitleFetchers ?? []).Where(n => n != SubtitleProviderName).ToArray();
-        if (options.SubtitleDownloadLanguages is null || options.SubtitleDownloadLanguages.Length == 0)
+        return options;
+    }
+
+    /// <summary>
+    /// Settings the Ororo libraries must keep: no subtitle downloads during scans (subtitles come at playback start,
+    /// one per played title), no metadata files written by Jellyfin into the managed folder, no real-time monitoring.
+    /// </summary>
+    /// <param name="options">The library options.</param>
+    /// <returns>True if anything changed.</returns>
+    public static bool ApplyOwnSettings(LibraryOptions options)
+    {
+        var changed = false;
+        if (options.SubtitleDownloadLanguages is { Length: > 0 })
         {
-            options.SubtitleDownloadLanguages = ["eng"];
+            options.SubtitleDownloadLanguages = [];
+            changed = true;
         }
 
-        return options;
+        if (options.MetadataSavers is null || options.MetadataSavers.Length > 0)
+        {
+            options.MetadataSavers = [];
+            changed = true;
+        }
+
+        if (options.SaveLocalMetadata || options.EnableRealtimeMonitor)
+        {
+            options.SaveLocalMetadata = false;
+            options.EnableRealtimeMonitor = false;
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    /// <summary>Re-applies <see cref="ApplyOwnSettings"/> to existing Ororo libraries.</summary>
+    /// <param name="root">The managed root.</param>
+    /// <returns>Names of libraries that were changed.</returns>
+    public IReadOnlyList<string> RepairOroroLibraries(string root)
+    {
+        var repaired = new List<string>();
+        foreach (var library in _libraryManager.GetVirtualFolders().Where(f => (f.Locations ?? []).Any(l => IsInside(root, l))))
+        {
+            if (!Guid.TryParse(library.ItemId, out var id) || _libraryManager.GetItemById(id) is not CollectionFolder folder)
+            {
+                continue;
+            }
+
+            var options = folder.GetLibraryOptions();
+            if (ApplyOwnSettings(options))
+            {
+                CollectionFolder.SaveLibraryOptions(folder.Path, options);
+                repaired.Add(library.Name);
+                _logger.LogInformation(
+                    "Ororo: library {Name}: turned off subtitle downloads during scans and Jellyfin's NFO saving (subtitles are fetched at playback start instead).",
+                    library.Name);
+            }
+        }
+
+        return repaired;
     }
 
     private static bool SamePath(string a, string b) =>

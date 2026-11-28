@@ -40,6 +40,12 @@ public sealed class SyncReport
     /// <summary>Gets or sets why removals were blocked, if they were.</summary>
     public string? GuardBlock { get; set; }
 
+    /// <summary>Gets the titles added this run (for the log).</summary>
+    public List<string> AddedTitles { get; } = [];
+
+    /// <summary>Gets the titles removed this run (for the log).</summary>
+    public List<string> RemovedTitles { get; } = [];
+
     /// <summary>Gets the first error and warning messages (secret-free).</summary>
     public List<string> Messages { get; } = [];
 
