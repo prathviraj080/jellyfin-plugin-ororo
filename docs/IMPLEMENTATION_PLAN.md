@@ -2,7 +2,7 @@
 
 > **For the agent implementing this:** this document is the source of truth. Read sections 1–5 in full before writing code. Then work through **§12 Phases** in order and meet every acceptance criterion before you move on. Keep **§15 Progress log** up to date as you go. If reality contradicts this document (an API field, a Jellyfin behaviour), don't silently work around it. Record what you found in §14 Decision log, update the affected section, and then continue.
 
-Status: **Phase 1 code complete, under test on the owner's server; Phase 2 in progress**. Created 2026-11-28. Target: Jellyfin **12.4.0** (`Jellyfin.Controller` 12.4.0, **net10.0**).
+Status: **Phase 1 accepted on the owner's server; Phase 2 done except going public (owner's decision); v0.1.2 released**. Created 2026-11-28. Target: Jellyfin **12.4.0** (`Jellyfin.Controller` 12.4.0, **net10.0**).
 
 ---
 
@@ -550,7 +550,7 @@ Write the answers into §14 and adjust §7 before Phase 1.
 6. [x] `UrlSigner`, `StreamResolver` and `PlayController`, plus tests.
 7. [x] `OroroSubtitleProvider` and `OroroExternalId`, plus tests.
 8. [x] `OroroAdminController`: TestLogin, Preview, Status, CreateLibraries, SyncNow.
-9. [ ] `ci.yml` green (written; runs once the branch is pushed): build, unit tests and the artifact.
+9. [x] `ci.yml` green: build, unit tests, artifact and the e2e job on GitHub: build, unit tests and the artifact.
 
 **Acceptance:**
 - installed on the owner's Jellyfin, a sync with the owner's settings (§13) creates the libraries with the expected counts;
@@ -563,11 +563,11 @@ Write the answers into §14 and adjust §7 before Phase 1.
 
 ### Phase 2: ready for public release
 1. [x] e2e compose test (§10): 33 checks, green locally; wired into `ci.yml`.
-2. [ ] `release.yml`, the `gh-pages` manifest and a first tagged release `v0.1.0`; installing from the repository URL works on a fresh Jellyfin container.
+2. [x] `release.yml`, the `gh-pages` manifest and tagged releases `v0.1.0`, `v0.1.1`, `v0.1.2`. Installing from the repository URL needs the repo to be public (owner's decision).
 3. [x] `canary.yml`, `dependabot.yml` (written; run once pushed).
 4. [x] Settings page sections 5–6 (Status, About), preview counts, the override search box, guard warnings.
 5. [x] "Jellyfin favourites" preset (§7.8) and the quality cap (cap needs P0.2's token check on the real API).
-6. [ ] Docs:
+6. [x] Docs (README, `docs/HOWTO.md` with screenshots, ARCHITECTURE, CONTRIBUTING, SECURITY, CHANGELOG):
    - README: what it is, unofficial note, requirements, install via repository URL, quick start with screenshots, settings reference, **Privacy & transparency**, FAQ (free plans, quality, Shield upscaling, Intro Skipper set-up, troubleshooting), licence;
    - `docs/ARCHITECTURE.md` (a short version of §6–§8);
    - `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`.
@@ -657,3 +657,6 @@ Raise the limits (for example Movies 2,500, Shows 500) once Phase 1 shows CPU, R
 | 2026-11-28 | Phase 2.1 e2e | Green locally | `tests/e2e/run-e2e.sh`: 33/33 against `jellyfin/jellyfin:12.4` + fake Ororo |
 | 2026-11-28 | Build 0.1.0.0 (commit 4c0f2c2) | Sent to the tester | Installing on the NAS, testing in Wholphin; Phase 1 acceptance pending its report |
 | 2026-11-28 | Phase 2 docs, workflows | Written | README, ARCHITECTURE, CONTRIBUTING, SECURITY, CHANGELOG; ci/release/canary/dependabot. Not pushed yet: the first push and the `v0.1.0` tag wait for the owner's go-ahead |
+| 2026-11-28 | Phase 1 acceptance | Passed on the owner's NAS + Shield (tester session) | Sync with real catalogue; Wholphin Direct Play 1080p (~5 s start, server CPU 1–6 %), seeking, subtitles on first play, favourites, Continue Watching/Next Up, second sync 0 files, logs free of secrets |
+| 2026-11-28 | Releases | v0.1.0, v0.1.1, v0.1.2 | 0.1.1: live-catalogue parse fix, proxy delivery, subtitle prefetch, owned-title skip, Ororo.tv studio/tag, NFO cleanup/re-render. 0.1.2: optional poster badge incl. Continue Watching thumbs. CI green on every release |
+| 2026-11-28 | Open | Owner | Make the repo public (blocked for the agent), author email in history, Dependabot PRs #2–#6 (merge/rebase blocked for the agent). Untested on the real server: Max720/Adaptive, Tailscale, Intro Skipper. Phase 3 (segment provider, trickplay, auto-subtitles, translations) not started |
