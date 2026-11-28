@@ -8,6 +8,15 @@ namespace Jellyfin.Plugin.Ororo.Sync;
 /// <summary>Renders Kodi/Jellyfin NFO files with <see cref="XmlWriter"/> (§7.5.3).</summary>
 public static class NfoWriter
 {
+    /// <summary>
+    /// Bump when the rendered NFO format changes: every NFO is then rewritten once (§14, "render version").
+    /// 2 = marker comment, studio/tag, stream details.
+    /// </summary>
+    public const int TemplateVersion = 2;
+
+    /// <summary>The comment that identifies NFOs written by this plugin (anything else is Jellyfin's or the user's).</summary>
+    public const string Marker = "written by jellyfin-plugin-ororo";
+
     private static readonly XmlWriterSettings Settings = new()
     {
         Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
@@ -129,6 +138,24 @@ public static class NfoWriter
         WriteStreamDetails(w, episode.Resolution, showLength);
         w.WriteEndElement();
     });
+
+    /// <summary>Whether a file's content was written by this plugin.</summary>
+    /// <param name="path">The NFO path.</param>
+    /// <returns>True if it carries <see cref="Marker"/>.</returns>
+    public static bool IsOurs(string path)
+    {
+        try
+        {
+            using var reader = new StreamReader(path);
+            var head = new char[512];
+            var n = reader.ReadBlock(head, 0, head.Length);
+            return new string(head, 0, n).Contains(Marker, StringComparison.Ordinal);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>Removes characters that XML 1.0 can't hold.</summary>
     /// <param name="text">The text.</param>
@@ -286,6 +313,7 @@ public static class NfoWriter
         using (var w = XmlWriter.Create(ms, Settings))
         {
             w.WriteStartDocument(standalone: true);
+            w.WriteComment(" " + Marker + " ");
             body(w);
             w.WriteEndDocument();
         }

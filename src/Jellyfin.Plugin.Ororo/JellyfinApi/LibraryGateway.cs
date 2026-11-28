@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Jellyfin.Data.Enums;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Providers;
@@ -23,14 +24,17 @@ public sealed class LibraryGateway : ILibraryGateway
 
     private readonly ILibraryManager _libraryManager;
     private readonly IFileSystem _fileSystem;
+    private readonly IPluginContext _context;
     private readonly ILogger _logger;
 
     /// <summary>Initializes a new instance of the <see cref="LibraryGateway"/> class.</summary>
     /// <param name="libraryManager">Library manager.</param>
     /// <param name="fileSystem">File system.</param>
+    /// <param name="context">Plugin context.</param>
     /// <param name="logger">Logger.</param>
-    public LibraryGateway(ILibraryManager libraryManager, IFileSystem fileSystem, ILogger<LibraryGateway> logger)
+    public LibraryGateway(ILibraryManager libraryManager, IFileSystem fileSystem, IPluginContext context, ILogger<LibraryGateway> logger)
     {
+        _context = context;
         _libraryManager = libraryManager;
         _fileSystem = fileSystem;
         _logger = logger;
@@ -143,6 +147,55 @@ public sealed class LibraryGateway : ILibraryGateway
         }
 
         _logger.LogInformation("Ororo: scanned {Count} Ororo library folders", count);
+        await ApplyMarksAsync(root, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Keeps "Ororo.tv" as the FIRST studio and as a tag on Ororo movies and series. NFO import adds it, but when
+    /// TMDB data is merged it ends up last (seen live); some clients truncate the studio line.
+    /// </summary>
+    /// <param name="root">The managed root.</param>
+    /// <param name="cancellationToken">Cancellation.</param>
+    /// <returns>A task.</returns>
+    public async Task ApplyMarksAsync(string root, CancellationToken cancellationToken)
+    {
+        var mark = _context.Configuration.MarkOroroTitles;
+        var updated = 0;
+        var items = _libraryManager.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = [BaseItemKind.Movie, BaseItemKind.Series],
+            Recursive = true,
+            IsVirtualItem = false,
+        });
+        foreach (var item in items)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (string.IsNullOrEmpty(item.Path) || !Sync.SafetyGuard.IsUnder(root, item.Path))
+            {
+                continue;
+            }
+
+            var studios = item.Studios ?? [];
+            var tags = item.Tags ?? [];
+            var others = studios.Where(x => !string.Equals(x, Sync.NfoWriter.SourceMark, StringComparison.OrdinalIgnoreCase)).ToArray();
+            var otherTags = tags.Where(x => !string.Equals(x, Sync.NfoWriter.SourceMark, StringComparison.OrdinalIgnoreCase)).ToArray();
+            string[] wantStudios = mark ? [Sync.NfoWriter.SourceMark, .. others] : others;
+            string[] wantTags = mark ? [.. otherTags, Sync.NfoWriter.SourceMark] : otherTags;
+            if (studios.SequenceEqual(wantStudios, StringComparer.Ordinal) && tags.SequenceEqual(wantTags, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            item.Studios = wantStudios;
+            item.Tags = wantTags;
+            await item.UpdateToRepositoryAsync(ItemUpdateType.MetadataEdit, cancellationToken).ConfigureAwait(false);
+            updated++;
+        }
+
+        if (updated > 0)
+        {
+            _logger.LogInformation("Ororo: {Action} the Ororo.tv studio/tag on {Count} titles.", mark ? "set" : "removed", updated);
+        }
     }
 
     private static LibraryOptions BuildOptions(LibraryOptions? template, string path)

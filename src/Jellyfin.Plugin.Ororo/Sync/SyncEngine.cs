@@ -252,6 +252,18 @@ public sealed class SyncEngine : IDisposable
             _logger.LogInformation("Ororo: play URL base or signing key changed; rewriting .strm files.");
         }
 
+        // NFO render version: when the template or an NFO-affecting setting changes, every NFO is rewritten once
+        // (including shows that didn't change on Ororo, and titles in their grace period), and NFOs that this plugin
+        // didn't write (e.g. Jellyfin's own movie.nfo, which shadows ours) are removed from the managed folders.
+        var renderVersion = string.Create(CultureInfo.InvariantCulture, $"{NfoWriter.TemplateVersion}|mark={config.MarkOroroTitles}|art={config.WriteOroroArtwork}");
+        var renderChanged = state.ManagedTitles > 0 && !string.Equals(state.RenderVersion, renderVersion, StringComparison.Ordinal);
+        if (renderChanged)
+        {
+            _logger.LogInformation("Ororo: NFO format or settings changed; rewriting all NFO files once.");
+            report.AddMessage("NFO format or settings changed: all NFO files are rewritten in this run.");
+            RemoveForeignNfos(state, writer);
+        }
+
         // 2. Selection.
         var favorites = config.KeepJellyfinFavorites ? _favorites.GetFavoriteOroroIds() : (IReadOnlyCollection<string>)[];
         var owned = OwnedTitles.None;
@@ -294,10 +306,10 @@ public sealed class SyncEngine : IDisposable
         try
         {
             // 3. Movies.
-            SyncMovies(movieSelection, state, writer, baseUrl, strmChanged, config.WriteOroroArtwork, ref movieBudget, report, Step, ct);
+            SyncMovies(movieSelection, movies ?? [], state, writer, baseUrl, strmChanged, renderChanged, config.WriteOroroArtwork, ref movieBudget, report, Step, ct);
 
             // 4. Shows.
-            await SyncShowsAsync(showSelection, state, writer, baseUrl, strmChanged, showBudget, report, Step, ct).ConfigureAwait(false);
+            await SyncShowsAsync(showSelection, shows ?? [], state, writer, baseUrl, strmChanged, renderChanged, showBudget, report, Step, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -362,6 +374,7 @@ public sealed class SyncEngine : IDisposable
                 {
                     writer.DeleteFolder(ms.Path);
                     report.Removed++;
+                    report.RemovedTitles.Add("movie " + Key(id) + " " + ms.Name);
                     _logger.LogDebug("Ororo: removed movie {Id} ({Name})", id, ms.Name);
                 }
             }
@@ -372,6 +385,7 @@ public sealed class SyncEngine : IDisposable
                 {
                     writer.DeleteFolder(ss.Path);
                     report.Removed++;
+                    report.RemovedTitles.Add("show " + Key(id) + " " + ss.Name);
                     _logger.LogDebug("Ororo: removed show {Id} ({Name})", id, ss.Name);
                 }
             }
@@ -392,6 +406,7 @@ public sealed class SyncEngine : IDisposable
 
         state.BaseUrl = baseUrl;
         state.SignerFingerprint = fingerprint;
+        state.RenderVersion = renderVersion;
         state.LastSuccessUtc = _time.GetUtcNow().UtcDateTime;
         report.FilesWritten = writer.FilesWritten;
         _store.Save(state);
@@ -451,10 +466,12 @@ public sealed class SyncEngine : IDisposable
 
     private void SyncMovies(
         SelectionResult selection,
+        IReadOnlyList<Movie> catalog,
         SyncState state,
         LibraryWriter writer,
         string baseUrl,
         bool strmChanged,
+        bool renderChanged,
         bool artwork,
         ref int budget,
         SyncReport report,
@@ -514,6 +531,7 @@ public sealed class SyncEngine : IDisposable
                     if (old is null)
                     {
                         report.Added++;
+                        report.AddedTitles.Add("movie " + movie.Id.ToString(CultureInfo.InvariantCulture) + " " + movie.Name);
                     }
                     else if (wrote)
                     {
@@ -544,27 +562,77 @@ public sealed class SyncEngine : IDisposable
             step();
         }
 
-        // Retained titles keep their files, but their play URLs must follow a base-URL or key change.
-        if (strmChanged)
+        // Retained titles keep their files, but their play URLs follow a base-URL or key change, and their NFOs a
+        // render-version change.
+        if (strmChanged || renderChanged)
         {
+            var byId = renderChanged ? catalog.GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First()) : [];
             foreach (var id in selection.Retained)
             {
-                if (state.Movies.TryGetValue(Key(id), out var ms) && !string.IsNullOrEmpty(ms.File))
+                if (!state.Movies.TryGetValue(Key(id), out var ms) || string.IsNullOrEmpty(ms.File))
                 {
-                    var strm = Encoding.UTF8.GetBytes(_signer.BuildPlayUrl(baseUrl, PlayKind.Movie, id));
-                    writer.Write(StrmPath(ms.Path, ms.File), strm);
-                    ms.Hash = string.Empty;
+                    continue;
+                }
+
+                if (strmChanged)
+                {
+                    writer.Write(StrmPath(ms.Path, ms.File), Encoding.UTF8.GetBytes(_signer.BuildPlayUrl(baseUrl, PlayKind.Movie, id)));
+                }
+
+                if (renderChanged && byId.TryGetValue(id, out var movie))
+                {
+                    writer.Write(NfoPath(ms.Path, ms.File), NfoWriter.Movie(movie, artwork, _context.Configuration.MarkOroroTitles));
+                }
+
+                ms.Hash = string.Empty;
+            }
+        }
+    }
+
+    private void RemoveForeignNfos(SyncState state, LibraryWriter writer)
+    {
+        var removed = 0;
+        var folders = state.Movies.Values.Select(m => m.Path).Concat(state.Shows.Values.Select(s => s.Path)).Where(p => !string.IsNullOrEmpty(p));
+        foreach (var folder in folders)
+        {
+            string full;
+            try
+            {
+                full = writer.Resolve(folder);
+            }
+            catch (InvalidOperationException)
+            {
+                continue;
+            }
+
+            if (!Directory.Exists(full))
+            {
+                continue;
+            }
+
+            foreach (var nfo in Directory.EnumerateFiles(full, "*.nfo", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+            {
+                if (!NfoWriter.IsOurs(nfo) && writer.DeleteFile(Path.GetRelativePath(writer.Root, nfo)))
+                {
+                    removed++;
                 }
             }
+        }
+
+        if (removed > 0)
+        {
+            _logger.LogInformation("Ororo: removed {Count} NFO files in the Ororo folders that this plugin didn't write (e.g. Jellyfin's movie.nfo).", removed);
         }
     }
 
     private async Task SyncShowsAsync(
         SelectionResult selection,
+        IReadOnlyList<Show> catalog,
         SyncState state,
         LibraryWriter writer,
         string baseUrl,
         bool strmChanged,
+        bool renderChanged,
         int budget,
         SyncReport report,
         Action step,
@@ -593,6 +661,7 @@ public sealed class SyncEngine : IDisposable
 
             var folder = Naming.ShowsFolder + "/" + names[show.Id];
             var fetch = old is null
+                        || renderChanged
                         || old.NewestVideo != show.NewestVideo
                         || old.UpdatedAt != show.UpdatedAt
                         || !string.Equals(old.Path, folder, StringComparison.Ordinal)
@@ -662,13 +731,25 @@ public sealed class SyncEngine : IDisposable
                 }
             }).ConfigureAwait(false);
 
-        if (strmChanged)
+        if (strmChanged || renderChanged)
         {
+            var byId = renderChanged ? catalog.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First()) : [];
             foreach (var id in selection.Retained)
             {
-                if (state.Shows.TryGetValue(Key(id), out var ss))
+                if (!state.Shows.TryGetValue(Key(id), out var ss))
+                {
+                    continue;
+                }
+
+                if (strmChanged)
                 {
                     RewriteEpisodeStrms(ss, writer, baseUrl);
+                }
+
+                if (renderChanged && byId.TryGetValue(id, out var show))
+                {
+                    writer.Write(ss.Path + "/tvshow.nfo", NfoWriter.Show(show, _context.Configuration.WriteOroroArtwork, _context.Configuration.MarkOroroTitles));
+                    ss.Hash = string.Empty;
                 }
             }
         }
@@ -783,6 +864,7 @@ public sealed class SyncEngine : IDisposable
         if (old is null)
         {
             report.Added++;
+            report.AddedTitles.Add("show " + listItem.Id.ToString(CultureInfo.InvariantCulture) + " " + listItem.Name);
         }
         else if (wrote)
         {
@@ -835,6 +917,16 @@ public sealed class SyncEngine : IDisposable
         if (completed)
         {
             _logger.LogInformation("{Summary}", report.Summary());
+            if (report.AddedTitles.Count > 0)
+            {
+                _logger.LogInformation("Ororo sync added: {Titles}{More}", string.Join("; ", report.AddedTitles.Take(20)), report.AddedTitles.Count > 20 ? " …" : string.Empty);
+            }
+
+            if (report.RemovedTitles.Count > 0)
+            {
+                _logger.LogInformation("Ororo sync removed: {Titles}{More}", string.Join("; ", report.RemovedTitles.Take(20)), report.RemovedTitles.Count > 20 ? " …" : string.Empty);
+            }
+
             if (report.Pending > 0)
             {
                 _logger.LogInformation("Ororo sync: {Pending} new titles wait for the next runs.", report.Pending);

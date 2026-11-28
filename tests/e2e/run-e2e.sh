@@ -115,7 +115,14 @@ check "settings script is served" "api '$JF/web/ConfigurationPage?name=ororo.js'
 check "admin API refuses anonymous callers" "[[ \$(curl -s -o /dev/null -w '%{http_code}' '$JF/Ororo/Admin/Status') == 401 ]]"
 
 api -X POST "$JF/Library/VirtualFolders?name=Local%20Movies&collectionType=movies&paths=%2Fmedia-local&refreshLibrary=true" -d '{"LibraryOptions":{}}' >/dev/null
-check "local library with an owned film is scanned" "[[ \$(wait_items Movie 1) -ge 1 ]]"
+owned_ready() {
+  for _ in $(seq 1 60); do
+    api "$JF/Items?Recursive=true&IncludeItemTypes=Movie&Fields=ProviderIds" | json 'any(i.get("ProviderIds", {}).get("Imdb")=="tt1000002" for i in d["Items"])' | grep -q True && return 0
+    sleep 2
+  done
+  return 1
+}
+check "local library with an owned film is scanned (IMDb id read)" "owned_ready"
 info "Auto base URL as detected from this request: $(api "$JF/Ororo/Admin/Status" | json 'd["autoBaseUrl"]')"
 api "$JF/Ororo/Admin/Config" | python3 -c "
 import sys, json
@@ -147,8 +154,14 @@ MOVIE_ID="$(api "$JF/Items?Recursive=true&IncludeItemTypes=Movie&SearchTerm=E2E%
 MOVIE="$(api "$JF/Users/$USER_ID/Items/$MOVIE_ID")"
 check "NFO uniqueid becomes the Ororo provider id (P0.6)" "echo '$MOVIE' | json '{k.lower(): v for k, v in d[\"ProviderIds\"].items()}.get(\"ororo\")' | grep -qx 'movie-1003'"
 check "IMDb id imported from NFO" "echo '$MOVIE' | json 'd[\"ProviderIds\"].get(\"Imdb\")' | grep -qx 'tt1000003'"
-check "Ororo titles carry the Ororo.tv studio and tag" \
-  "echo '$MOVIE' | json '[s[\"Name\"] for s in d.get(\"Studios\", [])][:1]==[\"Ororo.tv\"] and \"Ororo.tv\" in d.get(\"Tags\", [])' | grep -q True"
+marked() {
+  for _ in $(seq 1 30); do
+    api "$JF/Users/$USER_ID/Items/$MOVIE_ID" | json '[s["Name"] for s in d.get("Studios", [])][:1]==["Ororo.tv"] and "Ororo.tv" in d.get("Tags", [])' | grep -q True && return 0
+    sleep 2
+  done
+  return 1
+}
+check "Ororo titles carry the Ororo.tv studio (first) and tag" "marked"
 
 STRM="$(find "$WORK/config/data/ororo/Movies" -name '*.strm' | head -1)"
 PLAY_URL="$(cat "$STRM")"

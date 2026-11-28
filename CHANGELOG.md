@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.1.1] - 2026-11-28
 ### Fixed
+- Upgrading from 0.1.0: NFO files that Jellyfin wrote into the Ororo folders (e.g. `movie.nfo`, which shadowed the
+  plugin's NFO) are removed once, and every NFO is rewritten once when the NFO format or an NFO setting changes.
+  Every NFO the plugin writes now carries a `<!-- written by jellyfin-plugin-ororo -->` marker.
+- "Ororo.tv" stays the first studio after Jellyfin merges TMDB data.
 - An `ObjectDisposedException` when Jellyfin shut down during a sync.
 - The live Ororo catalogue (5 MB, with null fields) failed to parse: the JSON converters no longer call `Utf8JsonReader.Skip()`.
 - Jellyfin no longer writes its own `movie.nfo` into the Ororo folders, and library scans no longer download subtitles
