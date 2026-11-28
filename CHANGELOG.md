@@ -5,6 +5,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-28
+### Fixed
+- The live Ororo catalogue (5 MB, with null fields) failed to parse: the JSON converters no longer call `Utf8JsonReader.Skip()`.
+- Jellyfin no longer writes its own `movie.nfo` into the Ororo folders, and library scans no longer download subtitles
+  (which made one Ororo request per item and could use up other providers' quotas). Existing Ororo libraries are repaired on the next sync.
+### Changed
+- Subtitles are fetched when playback starts, in the user's preferred language, so they show on the first play.
+- Clearer parse errors, warnings logged for settings-page failures, case-insensitive preset names, a confirmation before a first unlimited sync.
+- Play requests from Jellyfin itself (loopback) are no longer rate-limited.
+
 ## [0.1.0] - 2026-11-28
 ### Added
 - Ororo movies and shows as Jellyfin libraries (`.strm` + `.nfo`), newest first by default.

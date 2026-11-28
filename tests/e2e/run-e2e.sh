@@ -129,6 +129,10 @@ check "12 movies in Jellyfin" "[[ \$(wait_items Movie 12) -eq 12 ]]"
 check "3 shows in Jellyfin" "[[ \$(wait_items Series 3) -eq 3 ]]"
 check "9 episodes in Jellyfin" "[[ \$(wait_items Episode 9) -eq 9 ]]"
 
+check "no subtitles downloaded during the scan" "[[ \$(find '$WORK/config' -name '*.vtt' -o -name '*.srt' | wc -l | tr -d ' ') -eq 0 ]]"
+check "Ororo libraries: no scan-time subtitle downloads, no Jellyfin NFO saving" \
+  "api '$JF/Library/VirtualFolders' | json 'all(not f[\"LibraryOptions\"].get(\"SubtitleDownloadLanguages\") and not f[\"LibraryOptions\"].get(\"MetadataSavers\") for f in d if f[\"Name\"].startswith(\"Ororo\"))' | grep -q True"
+
 MOVIE_ID="$(api "$JF/Items?Recursive=true&IncludeItemTypes=Movie&SearchTerm=E2E%20Movie%203&Fields=ProviderIds,Path" | json 'd["Items"][0]["Id"]')"
 MOVIE="$(api "$JF/Users/$USER_ID/Items/$MOVIE_ID")"
 check "NFO uniqueid becomes the Ororo provider id (P0.6)" "echo '$MOVIE' | json '{k.lower(): v for k, v in d[\"ProviderIds\"].items()}.get(\"ororo\")' | grep -qx 'movie-1003'"
@@ -155,6 +159,18 @@ SUBS="$(api "$JF/Items/$MOVIE_ID/RemoteSearch/Subtitles/eng")"
 check "subtitle search returns Ororo tracks" "echo '$SUBS' | json 'any(s[\"ProviderName\"]==\"Ororo.tv\" for s in d)' | grep -q True"
 SUB_ID="$(echo "$SUBS" | json '[s["Id"] for s in d if s["ProviderName"]=="Ororo.tv"][0]')"
 check "subtitle download works" "api -X POST '$JF/Items/$MOVIE_ID/RemoteSearch/Subtitles/$SUB_ID' -o /dev/null -w '%{http_code}' | grep -qE '^20'"
+
+api "$JF/Users/Me" | python3 -c "
+import sys, json
+c = json.load(sys.stdin)['Configuration']
+c.update(SubtitleLanguagePreference='eng', SubtitleMode='Always')
+print(json.dumps(c))" > "$WORK/userconfig.json"
+api -X POST "$JF/Users/Configuration?userId=$USER_ID" --data @"$WORK/userconfig.json" >/dev/null
+AUTO_ID="$(api "$JF/Items?Recursive=true&IncludeItemTypes=Movie&SearchTerm=E2E%20Movie%205" | json 'd["Items"][0]["Id"]')"
+check "subtitle is added at playback start (first PlaybackInfo)" \
+  "api -X POST '$JF/Items/$AUTO_ID/PlaybackInfo?UserId=$USER_ID' -d '{}' | json 'any(s[\"Type\"]==\"Subtitle\" and s.get(\"Language\")==\"eng\" for s in d[\"MediaSources\"][0][\"MediaStreams\"])' | grep -q True"
+check "second play fetches nothing new" \
+  "[[ \$(api -X POST '$JF/Items/$AUTO_ID/PlaybackInfo?UserId=$USER_ID' -d '{}' | json 'sum(1 for s in d[\"MediaSources\"][0][\"MediaStreams\"] if s[\"Type\"]==\"Subtitle\")') -eq 1 ]]"
 
 check "favourites work on Ororo items" "api -X POST '$JF/UserFavoriteItems/$MOVIE_ID?userId=$USER_ID' | json 'd[\"IsFavorite\"]' | grep -q True"
 

@@ -401,6 +401,7 @@ Keep the last 20 history entries. These feed the settings page's status panel.
   - filter by `request.Language`.
 - **`GetSubtitles(id)`:** split the id, re-resolve the details (the URLs are on `front.ororo.tv` and may need a login, so use the Ororo client with Basic auth), download the `.vtt`, and return `SubtitleResponse { Format="vtt", Language=…, Stream=… }`.
 - **Nothing is fetched until a user or Jellyfin's "Download missing subtitles" task asks.**
+- **Changed 2026-11-28 (owner):** subtitles are fetched at playback start, not during scans: `JellyfinApi/PlaybackSubtitleFilter` (an MVC action filter on `/Items/{id}/PlaybackInfo`) adds Ororo's track in the user's preferred language through `ISubtitleManager.DownloadSubtitles` before the media sources are built (4 s budget, then it finishes in the background). The Ororo libraries have `SubtitleDownloadLanguages=[]` and `MetadataSavers=[]`, enforced on every sync. See §14.
 
 ### 7.8 Favourites
 - Jellyfin's own per-user favourites work on these items with no extra code. **Test it** (P1 acceptance).
@@ -629,6 +630,7 @@ Raise the limits (for example Movies 2,500, Shows 500) once Phase 1 shows CPU, R
 | 2026-11-28 | `MaxTitlesPerRun` is split between movies and shows in proportion to their new titles; `AlwaysExclude` removes at once; a disabled kind is removed after the grace period; while the guard blocks for a catalogue drop the reference counts stay, and the settings page offers "Accept the smaller catalogue" (`POST /Ororo/Admin/AcceptCatalog`) | Plan left these open |
 | 2026-11-28 | Lenient JSON converters never call `Utf8JsonReader.Skip()` (it throws on non-final blocks when `DeserializeAsync` streams a large body); nulls return null, objects/arrays use `TrySkip` | Found by the tester on the live 5.4 MB catalogue (null `backdrop_url`); regression tests use a 16-byte buffer and a 2 MB payload; the e2e fake now sends large payloads with nulls |
 | 2026-11-28 | Defaults stay "everything, newest first, 500 per run" (owner decision), but the first "Sync now" with no limit asks for confirmation and points to the Small-NAS preset. Preset names are case-insensitive | Tester feedback |
+| 2026-11-28 | Subtitles at playback start, not at scan (owner). Ororo libraries: no `SubtitleDownloadLanguages`, no `MetadataSavers` (Jellyfin had written its own `movie.nfo` beside ours), enforced on every sync and by Create libraries | Tester: the scan fetched one .vtt every ~5 s (≈2.5 h of Ororo requests for 1,747 episodes) and fell back to OpenSubtitles' 20/day quota |
 | 2026-11-28 | The play rate limit (30/min per IP) exempts loopback | In pass-through mode every user's plays, seeks and ffprobe come from 127.0.0.1; signatures are still checked |
 | 2026-11-28 | Episode NFO uses `<episodenumberend>` for `"1-2"` numbers; Specials fallback numbers start after the highest real special | §7.5.2 |
 | 2026-11-28 | Test images: `jellyfin/jellyfin:12.4` (no `12.4.0` tag exists). The fake Ororo for e2e is an ASP.NET minimal API built in Docker | §10 |

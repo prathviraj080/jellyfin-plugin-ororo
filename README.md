@@ -18,7 +18,7 @@ Titles appear as normal Jellyfin libraries and stream on demand from Ororo. **No
    `https://prathviraj080.github.io/jellyfin-plugin-ororo/manifest.json`
 2. **Catalog → Ororo.tv (unofficial) → Install**, then restart Jellyfin.
 
-Manual install: download the zip from [Releases](https://github.com/prathviraj080/jellyfin-plugin-ororo/releases), unzip it into `<Jellyfin data>/plugins/Ororo.tv_<version>/` (for Docker images that's usually `/config/plugins/` or `/config/data/plugins/`), restart.
+Manual install: download the zip from [Releases](https://github.com/prathviraj080/jellyfin-plugin-ororo/releases). **Stop Jellyfin first** (replacing DLLs under a running server can crash it on shutdown), unzip into `<Jellyfin data>/plugins/Ororo.tv_<version>/` (for Docker images that's usually `/config/plugins/` or `/config/data/plugins/`), then start Jellyfin.
 
 ## Quick start
 1. **Dashboard → Plugins → Ororo.tv** (the settings page).
@@ -79,7 +79,7 @@ For a low-power box (e.g. a 2-core Celeron with a few GB of RAM), use the **Smal
 
 **Skip intro?** Install the [Intro Skipper](https://github.com/intro-skipper/intro-skipper) plugin (repository `https://intro-skipper.org/manifest.json`) and enable it for the *Ororo Shows* library.
 
-**Subtitles?** Ororo's subtitles (about 10 languages for movies, 7 for episodes) appear in Jellyfin's subtitle search as *Ororo.tv*. *Create libraries* puts Ororo first in both libraries' subtitle download order, so other providers (e.g. OpenSubtitles) are only used when Ororo has nothing.
+**Subtitles?** When you start playing an Ororo title, the plugin fetches Ororo's subtitle in your preferred language (your user's *Settings → Subtitles → preferred language*; not when the subtitle mode is *None*) before the player starts, so it shows on the very first play. Nothing is downloaded during library scans, and other subtitle providers (and their quotas) aren't used for Ororo titles. All of Ororo's languages (about 10 for movies, 7 for episodes) are also in the normal subtitle search, as *Ororo.tv*.
 
 **Will the Ororo titles crowd my home screen?** They're normal libraries. To keep them off the home screen, open your user's **Settings → Home** and untick *Show on home screen* for the Ororo libraries, or hide their *Latest* rows.
 

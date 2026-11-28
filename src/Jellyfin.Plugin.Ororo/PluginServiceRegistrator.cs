@@ -6,6 +6,7 @@ using Jellyfin.Plugin.Ororo.Subtitles;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using MediaBrowser.Controller.Subtitles;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Ororo.Client;
@@ -78,5 +79,8 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
             sp.GetRequiredService<CatalogCache>(),
             sp.GetRequiredService<ILogger<SyncEngine>>()));
         serviceCollection.AddSingleton<ISubtitleProvider, OroroSubtitleProvider>();
+
+        // Subtitles at playback start (not during scans): a filter on /Items/{id}/PlaybackInfo.
+        serviceCollection.Configure<MvcOptions>(o => o.Filters.Add<PlaybackSubtitleFilter>());
     }
 }
