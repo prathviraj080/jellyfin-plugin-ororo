@@ -23,6 +23,5 @@ Key facts for answering questions:
 ## Development
 
 - [Architecture](docs/ARCHITECTURE.md): code map, HTTP endpoints, non-negotiable rules, Jellyfin 12.4 gotchas
-- [Implementation plan](docs/IMPLEMENTATION_PLAN.md): the source of truth; §2 rules, §4 Ororo API, §14 decision log
 - [Contributing](CONTRIBUTING.md): build, test (`dotnet test`, `tests/e2e/run-e2e.sh`), PR conventions
 - [Changelog](CHANGELOG.md)

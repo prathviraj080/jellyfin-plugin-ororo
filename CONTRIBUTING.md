@@ -4,7 +4,7 @@ Thanks for helping! Bug reports, docs fixes and code are all welcome.
 
 ## Before you start
 
-- Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (10 minutes). For design work, also read [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) §1–§5.
+- Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (10 minutes) before you start.
 - For anything bigger than a small fix, open an issue first so we can agree on the approach.
 
 ## Ground rules

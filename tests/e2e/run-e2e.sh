@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# End-to-end test (IMPLEMENTATION_PLAN.md §10): builds the plugin, starts Jellyfin + a fake Ororo API,
+# End-to-end test: builds the plugin, starts Jellyfin + a fake Ororo API,
 # runs the setup wizard through the API, configures the plugin, syncs, and checks the results.
 # Usage: tests/e2e/run-e2e.sh [--keep]   (needs docker, dotnet, curl, python3)
 set -euo pipefail

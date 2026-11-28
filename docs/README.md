@@ -10,7 +10,6 @@ Pick the page that matches what you're trying to do.
 | 💡 | [How it works](how-it-works.md) | Sync, playback, subtitles, safety and privacy, with diagrams |
 | 🔒 | [Security policy](../SECURITY.md) | Reporting vulnerabilities, what's protected, sharing logs safely |
 | 🧩 | [Architecture](ARCHITECTURE.md) | The code map, endpoints, rules and upgrade strategy, for contributors |
-| 📐 | [Implementation plan](IMPLEMENTATION_PLAN.md) | The full design, the Ororo API reference and the decision log |
 | 🤝 | [Contributing](../CONTRIBUTING.md) | Building, testing and opening pull requests |
 | 📝 | [Changelog](../CHANGELOG.md) | What changed in each release |
 

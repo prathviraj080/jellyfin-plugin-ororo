@@ -1,6 +1,6 @@
 # Architecture
 
-This page is for contributors and for AI agents working on the code. It's the map. The full design, the Ororo API reference and the decision log are in [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md); start with its §1–§5. For a user-level explanation, see [How it works](how-it-works.md).
+This page is for contributors and for AI agents working on the code. It's the map. For a user-level explanation, see [How it works](how-it-works.md).
 
 ## Components
 
@@ -71,7 +71,7 @@ flowchart LR
 
 ## Rules the code must keep
 
-These come from the plan's §2. Some are enforced by tests.
+Some of these are enforced by tests.
 
 1. **No telemetry.** Outbound traffic goes only to Ororo's API, stream and image hosts.
 2. **No secrets in logs or test data.** Every URL that's logged goes through `Redaction.Redact`.
@@ -105,5 +105,3 @@ Config and state both carry a `SchemaVersion` and migrate forward on load. Migra
 - `Utf8JsonReader.Skip()` throws on partial buffers when `DeserializeAsync` streams a large body, so the lenient converters use `TrySkip`.
 - After `ISubtitleManager.DownloadSubtitles`, a metadata refresh is needed before the stream appears on the item.
 - In the official Jellyfin 12.4 images, the plugin's ABI is `12.4.0.0` but the Docker tag is `jellyfin/jellyfin:12.4`; there is no `12.4.0` tag.
-
-The full reasoning is in the plan's §14, the decision log.
