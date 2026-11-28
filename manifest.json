@@ -1,0 +1,20 @@
+[
+    {
+        "guid": "e60dfb0e-aca0-441c-a662-c202436bfd22",
+        "name": "Ororo.tv (unofficial)",
+        "description": "Unofficial. Adds Ororo.tv movies and shows as Jellyfin libraries, streamed on demand (nothing downloaded). Requires a paid Ororo.tv account. No telemetry.\n",
+        "overview": "Stream the Ororo.tv catalogue in Jellyfin with your own Ororo subscription.",
+        "owner": "prathviraj080",
+        "category": "General",
+        "versions": [
+            {
+                "version": "0.1.0.0",
+                "changelog": "First release: newest-first Ororo movies and shows as .strm libraries, signed play endpoint (1080p direct play), Ororo subtitles, safety-guarded sync, settings page.\n",
+                "targetAbi": "12.4.0.0",
+                "sourceUrl": "https://github.com/prathviraj080/jellyfin-plugin-ororo/releases/download/v0.1.0/ororo-tv-unofficial_0.1.0.0.zip",
+                "checksum": "4d7191eadc103b1812defa4c5d16a664",
+                "timestamp": "2026-11-28T12:40:04Z"
+            }
+        ]
+    }
+]
