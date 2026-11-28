@@ -119,6 +119,11 @@
                         <option value="Max720">At most 720p</option>
                         <option value="Max480">At most 480p</option>
                     </select></div>
+                    <div class="selectContainer"><select is="emby-select" id="OroroDelivery" label="Delivery">
+                        <option value="Auto">Auto (stream through Jellyfin on http, redirect on https)</option>
+                        <option value="Proxy">Stream through Jellyfin (works with every app)</option>
+                        <option value="Redirect">Redirect to Ororo (least server load)</option>
+                    </select></div>
                     <div class="selectContainer"><select is="emby-select" id="OroroBaseUrlMode" label="Play URL base">
                         <option value="Auto">Auto</option><option value="Custom">Custom</option>
                     </select></div>

@@ -45,6 +45,7 @@ Metadata comes from the NFO files plus your normal providers (TMDB/IMDb IDs are 
 | Keep Jellyfin favourites | off | Titles any Jellyfin user has favourited stay synced even outside the limit. |
 | New titles per sync run | 500 | Spreads the first sync over several nights (updates don't count). 0 = unlimited. |
 | Quality | Best | *Best* = Ororo's 1080p MP4 (direct play everywhere). *Adaptive* = HLS. *At most 1080p/720p/480p* = a cap. |
+| Delivery | Auto | How a play reaches Ororo. *Stream through Jellyfin* works with every app (Jellyfin relays the video, about 6 Mbit/s per 1080p stream). *Redirect* sends the app straight to Ororo (least server load), but ExoPlayer-based apps (Wholphin, Jellyfin for Android TV, Findroid) refuse a redirect from an http server to Ororo's https servers. *Auto* streams through Jellyfin when the play links are http and redirects when they're https. |
 | Play URL base | Auto | The server address written into the links. Auto uses the address you opened the settings page with (or Jellyfin's published server URL). Use *Custom* if your apps reach Jellyfin on a different address. |
 | Ororo artwork in NFO | on | Use Ororo's poster and backdrop (TMDB images still apply if enabled). |
 | Library folder | `<Jellyfin data>/ororo` | Where the `.strm`/`.nfo` files go. Must be empty or already managed by the plugin. |
@@ -89,7 +90,7 @@ For a low-power box (e.g. a 2-core Celeron with a few GB of RAM), use the **Smal
 - *Removals blocked by the safety guard*: Ororo's catalogue shrank sharply. If that's real, press **Accept the smaller catalogue** on the settings page.
 - Logs: Dashboard → Logs, lines from `Jellyfin.Plugin.Ororo`. One summary per sync: `Ororo sync: +added ~updated -removed (errors) in Ns`.
 
-**Uninstall:** delete the two Ororo libraries, uninstall the plugin, and delete the library folder (`<Jellyfin data>/ororo`).
+**Uninstall:** delete the two Ororo libraries, uninstall the plugin, and delete the library folder (`<Jellyfin data>/ororo`) and the plugin's data folder (`<Jellyfin data>/plugins/Jellyfin.Plugin.Ororo/`, which holds `SyncState.json`).
 
 ## Development
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Build with `dotnet build -c Release`, test with `dotnet test`, run the end-to-end test with `tests/e2e/run-e2e.sh` (needs Docker).

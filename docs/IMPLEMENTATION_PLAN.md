@@ -379,7 +379,7 @@ Keep the last 20 history entries. These feed the settings page's status panel.
   - 404 → **404**;
   - anything else → **503**.
 - Jellyfin may probe with HEAD; support `HEAD` the same way.
-- Only if P0.2 shows that redirects break playback: proxy the bytes instead. Stream them with range pass-through and don't buffer.
+- Only if P0.2 shows that redirects break playback: proxy the bytes instead. Stream them with range pass-through and don't buffer. **P0.2 showed exactly that (ExoPlayer, http→https): proxy is the default on http, see §14.**
 
 #### 7.6.5 Quality and "enhancement"
 - Default `Best` = 1080p progressive MP4 (H.264/AAC). Every common app plays it directly; no transcoding.
@@ -630,6 +630,9 @@ Raise the limits (for example Movies 2,500, Shows 500) once Phase 1 shows CPU, R
 | 2026-11-28 | `MaxTitlesPerRun` is split between movies and shows in proportion to their new titles; `AlwaysExclude` removes at once; a disabled kind is removed after the grace period; while the guard blocks for a catalogue drop the reference counts stay, and the settings page offers "Accept the smaller catalogue" (`POST /Ororo/Admin/AcceptCatalog`) | Plan left these open |
 | 2026-11-28 | Lenient JSON converters never call `Utf8JsonReader.Skip()` (it throws on non-final blocks when `DeserializeAsync` streams a large body); nulls return null, objects/arrays use `TrySkip` | Found by the tester on the live 5.4 MB catalogue (null `backdrop_url`); regression tests use a 16-byte buffer and a 2 MB payload; the e2e fake now sends large payloads with nulls |
 | 2026-11-28 | Defaults stay "everything, newest first, 500 per run" (owner decision), but the first "Sync now" with no limit asks for confirmation and points to the Small-NAS preset. Preset names are case-insensitive | Tester feedback |
+| 2026-11-28 | **P0.2 answered (Shield):** Wholphin's ExoPlayer opens the `.strm` URL itself, and ExoPlayer refuses an http→https redirect (`allowCrossProtocolRedirects=false`), so the 302 to Ororo's https CDN failed and Jellyfin fell back to a QSV transcode (~17 s to first frame). Fix per §7.6.4: **proxy mode** streams the CDN response through Jellyfin (Range/If-Range pass-through, 80 KB copy, no buffering, one retry with a fresh token on 401/403/404/410, only Ororo hosts). `Delivery` setting: Auto = proxy when the play URL is http, redirect when https; Proxy; Redirect. Redirecting to Ororo's plain-http variant was rejected: it would send the token in cleartext. The rate limit now counts only requests that call Ororo (cache misses), so seeks in a long session are free | Tester on the real TV |
+| 2026-11-28 | NFOs carry Kodi `<fileinfo><streamdetails>` (h264, 1080p for HD / 480p for SD, AAC 2.0, duration) and episodes get the show's `<runtime>` | Apps showed no resolution/audio/runtime before the first play (.strm items aren't probed at scan) |
+| 2026-11-28 | `SyncEngine.Dispose` no longer disposes its run gate | `ObjectDisposedException` on shutdown during a sync (live server) |
 | 2026-11-28 | Subtitles at playback start, not at scan (owner). Ororo libraries: no `SubtitleDownloadLanguages`, no `MetadataSavers` (Jellyfin had written its own `movie.nfo` beside ours), enforced on every sync and by Create libraries | Tester: the scan fetched one .vtt every ~5 s (≈2.5 h of Ororo requests for 1,747 episodes) and fell back to OpenSubtitles' 20/day quota |
 | 2026-11-28 | The play rate limit (30/min per IP) exempts loopback | In pass-through mode every user's plays, seeks and ffprobe come from 127.0.0.1; signatures are still checked |
 | 2026-11-28 | Episode NFO uses `<episodenumberend>` for `"1-2"` numbers; Specials fallback numbers start after the highest real special | §7.5.2 |

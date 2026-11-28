@@ -32,6 +32,7 @@ public static class NfoWriter
         }
 
         UniqueId(w, "ororo", "movie-" + Id(movie.Id), isDefault: movie.ImdbTag is null);
+        WriteStreamDetails(w, movie.Resolution, movie.Length);
         if (artwork)
         {
             WriteArtwork(w, movie);
@@ -79,7 +80,15 @@ public static class NfoWriter
     /// <param name="slot">Its slot.</param>
     /// <param name="showTitle">The show title.</param>
     /// <returns>UTF-8 bytes.</returns>
-    public static byte[] Episode(Episode episode, EpisodeSlot slot, string? showTitle) => Render(w =>
+    public static byte[] Episode(Episode episode, EpisodeSlot slot, string? showTitle) => Episode(episode, slot, showTitle, null);
+
+    /// <summary>Renders an episode NFO (<c>&lt;episodedetails&gt;</c>).</summary>
+    /// <param name="episode">The episode.</param>
+    /// <param name="slot">Its slot.</param>
+    /// <param name="showTitle">The show title.</param>
+    /// <param name="showLength">The show's typical episode length in minutes (Ororo has no per-episode length).</param>
+    /// <returns>UTF-8 bytes.</returns>
+    public static byte[] Episode(Episode episode, EpisodeSlot slot, string? showTitle, int? showLength) => Render(w =>
     {
         w.WriteStartElement("episodedetails");
         Element(w, "title", slot.Title);
@@ -97,7 +106,13 @@ public static class NfoWriter
             Element(w, "aired", aired.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         }
 
+        if (showLength is > 0 and { } len)
+        {
+            Element(w, "runtime", len.ToString(CultureInfo.InvariantCulture));
+        }
+
         UniqueId(w, "ororo", "episode-" + Id(episode.Id), isDefault: true);
+        WriteStreamDetails(w, episode.Resolution, showLength);
         w.WriteEndElement();
     });
 
@@ -157,6 +172,42 @@ public static class NfoWriter
         {
             Element(w, "runtime", length.ToString(CultureInfo.InvariantCulture));
         }
+    }
+
+    /// <summary>
+    /// Kodi-style stream details, so apps can show 1080p / H.264 / AAC before the first play probes the stream. Ororo
+    /// serves H.264 + AAC stereo; "HD" is written as 1080p and "SD" as 480p (approximate: the first play probes the real values).
+    /// </summary>
+    private static void WriteStreamDetails(XmlWriter w, string? resolution, int? lengthMinutes)
+    {
+        var (width, height) = resolution?.Trim().ToUpperInvariant() switch
+        {
+            "HD" => (1920, 1080),
+            "SD" => (854, 480),
+            _ => (0, 0),
+        };
+        w.WriteStartElement("fileinfo");
+        w.WriteStartElement("streamdetails");
+        w.WriteStartElement("video");
+        Element(w, "codec", "h264");
+        if (height > 0)
+        {
+            Element(w, "width", width.ToString(CultureInfo.InvariantCulture));
+            Element(w, "height", height.ToString(CultureInfo.InvariantCulture));
+        }
+
+        if (lengthMinutes is > 0 and { } minutes)
+        {
+            Element(w, "durationinseconds", (minutes * 60).ToString(CultureInfo.InvariantCulture));
+        }
+
+        w.WriteEndElement();
+        w.WriteStartElement("audio");
+        Element(w, "codec", "aac");
+        Element(w, "channels", "2");
+        w.WriteEndElement();
+        w.WriteEndElement();
+        w.WriteEndElement();
     }
 
     private static void WriteArtwork(XmlWriter w, CatalogItem item)

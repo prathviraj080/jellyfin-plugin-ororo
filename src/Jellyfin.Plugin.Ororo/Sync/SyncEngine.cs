@@ -27,6 +27,7 @@ public sealed class SyncEngine : IDisposable
     private readonly CatalogCache _catalog;
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2213:Disposable fields should be disposed", Justification = "Disposing it at shutdown made an unwinding sync throw; see Dispose.")]
     private readonly SemaphoreSlim _running = new(1, 1);
 
     /// <summary>Initializes a new instance of the <see cref="SyncEngine"/> class.</summary>
@@ -89,7 +90,13 @@ public sealed class SyncEngine : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => _running.Dispose();
+    /// <remarks>
+    /// The run gate is deliberately not disposed: Jellyfin disposes singletons at shutdown while a sync may still be
+    /// unwinding, and releasing a disposed SemaphoreSlim throws (seen on the live server). It holds no OS handle.
+    /// </remarks>
+    public void Dispose()
+    {
+    }
 
     private static string StrmPath(string folder, string fileBase) => folder + "/" + fileBase + ".strm";
 
@@ -658,7 +665,7 @@ public sealed class SyncEngine : IDisposable
             var key = Key(episode.Id);
             var rel = episodeNames[episode.Id];
             var strm = Encoding.UTF8.GetBytes(_signer.BuildPlayUrl(baseUrl, PlayKind.Episode, episode.Id));
-            var nfo = NfoWriter.Episode(episode, slot, showTitle);
+            var nfo = NfoWriter.Episode(episode, slot, showTitle, listItem.Length ?? detail.Length);
             var hash = LibraryWriter.Hash(strm, nfo);
             oldEpisodes.TryGetValue(key, out var oldEpisode);
 

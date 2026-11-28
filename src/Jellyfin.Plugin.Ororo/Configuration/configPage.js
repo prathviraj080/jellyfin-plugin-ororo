@@ -109,6 +109,7 @@ export default function (view) {
         $('#OroroMaxPerRun').value = c.maxTitlesPerRun;
         $('#OroroKeepFavorites').checked = !!c.keepJellyfinFavorites;
         $('#OroroQuality').value = c.quality || 'Best';
+        $('#OroroDelivery').value = c.delivery || 'Auto';
         $('#OroroBaseUrlMode').value = c.baseUrlMode || 'Auto';
         $('#OroroCustomBaseUrl').value = c.customBaseUrl || '';
         $('#OroroArtwork').checked = c.writeOroroArtwork !== false;
@@ -129,6 +130,7 @@ export default function (view) {
         maxTitlesPerRun: num($('#OroroMaxPerRun').value) || 0,
         keepJellyfinFavorites: $('#OroroKeepFavorites').checked,
         quality: $('#OroroQuality').value,
+        delivery: $('#OroroDelivery').value,
         baseUrlMode: $('#OroroBaseUrlMode').value,
         customBaseUrl: $('#OroroCustomBaseUrl').value.trim(),
         writeOroroArtwork: $('#OroroArtwork').checked,

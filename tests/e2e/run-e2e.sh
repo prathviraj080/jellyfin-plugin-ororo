@@ -144,9 +144,24 @@ HOST_URL="${PLAY_URL/http:\/\/localhost:8096/$JF}"
 UNSIGNED="${HOST_URL%%&sig=*}"
 check "unsigned play URL is 403" "[[ \$(curl -s -o /dev/null -w '%{http_code}' '$UNSIGNED') == 403 ]]"
 check "tampered play URL is 403" "[[ \$(curl -s -o /dev/null -w '%{http_code}' '${HOST_URL/movie\//episode/}') == 403 ]]"
-check "signed play URL is 302 to the MP4" \
+check "signed play URL streams the MP4 through Jellyfin (proxy, default on http)" \
+  "curl -s -o /dev/null -D - '$HOST_URL' | tr -d '\r' | grep -qiE '^content-type: video/mp4'"
+check "proxy honours Range (206 + Content-Range)" \
+  "curl -s -o /dev/null -D - -H 'Range: bytes=100-199' '$HOST_URL' | tr -d '\r' | grep -qE '^(HTTP/1.1 206|content-range: bytes 100-199/)'"
+check "proxy HEAD works" "[[ \$(curl -s -o /dev/null -I -w '%{http_code}' '$HOST_URL') == 200 ]]"
+check "proxy never redirects the player" "[[ \$(curl -s -o /dev/null -w '%{http_code}' '$HOST_URL') =~ ^20 ]]"
+python3 - "$WORK/config.json" Redirect <<'PY'
+import json, sys
+p = sys.argv[1]; c = json.load(open(p)); c["delivery"] = sys.argv[2]; json.dump(c, open(p, "w"))
+PY
+api -X POST "$JF/Ororo/Admin/Config" --data @"$WORK/config.json" >/dev/null
+check "redirect mode: 302 to the MP4" \
   "curl -s -o /dev/null -D - '$HOST_URL' | tr -d '\r' | grep -qiE '^location: http://fake-ororo:8080/media/movie/[0-9]+/video_1080p.mp4'"
-check "HEAD works too" "[[ \$(curl -s -o /dev/null -I -w '%{http_code}' '$HOST_URL') == 302 ]]"
+python3 - "$WORK/config.json" Auto <<'PY'
+import json, sys
+p = sys.argv[1]; c = json.load(open(p)); c["delivery"] = sys.argv[2]; json.dump(c, open(p, "w"))
+PY
+api -X POST "$JF/Ororo/Admin/Config" --data @"$WORK/config.json" >/dev/null
 
 PB="$(api -X POST "$JF/Items/$MOVIE_ID/PlaybackInfo?UserId=$USER_ID" -d '{}')"
 info "PlaybackInfo: $(echo "$PB" | json '{k: d["MediaSources"][0].get(k) for k in ["Protocol","IsRemote","SupportsDirectPlay","SupportsDirectStream","SupportsTranscoding","Container","Path"]}' | sed -E 's/sig=[^&"'"'"']+/sig=***/')"

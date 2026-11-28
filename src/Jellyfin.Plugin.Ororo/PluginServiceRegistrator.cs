@@ -28,6 +28,15 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
             c.Timeout = Timeout.InfiniteTimeSpan;
         });
 
+        serviceCollection.AddHttpClient(StreamProxy.HttpClientName, c => c.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                ConnectTimeout = TimeSpan.FromSeconds(15),
+                AllowAutoRedirect = true,
+                AutomaticDecompression = System.Net.DecompressionMethods.None,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+            });
+
         serviceCollection.AddSingleton<IPluginContext, PluginContext>();
         serviceCollection.AddSingleton(sp => OroroClientOptions.FromEnvironment(sp.GetRequiredService<IPluginContext>().Version));
         serviceCollection.AddSingleton<ISyncStateStore>(sp =>
@@ -63,6 +72,7 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton(sp => new CatalogCache(sp.GetRequiredService<IOroroClient>()));
         serviceCollection.AddSingleton(sp => new PlaybackCache(sp.GetRequiredService<IOroroClient>()));
         serviceCollection.AddSingleton<StreamResolver>();
+        serviceCollection.AddSingleton<StreamProxy>();
         serviceCollection.AddSingleton(_ => new PlayRateLimiter());
         serviceCollection.AddSingleton<IServerUrlProvider, ServerUrlProvider>();
         serviceCollection.AddSingleton<ILibraryGateway, LibraryGateway>();
