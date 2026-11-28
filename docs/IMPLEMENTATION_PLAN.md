@@ -192,7 +192,8 @@ Jellyfin conventions this plugin relies on:
 ```
 jellyfin-plugin-ororo/
   global.json  Directory.Build.props  jellyfin-plugin-ororo.sln  build.yaml
-  .editorconfig  .gitignore  LICENSE  README.md  CHANGELOG.md  SECURITY.md  CONTRIBUTING.md
+  .editorconfig  .gitignore  LICENSE  README.md  CHANGELOG.md  SECURITY.md  CONTRIBUTING.md  llms.txt
+  docs/README.md (index)  docs/user-guide.md  docs/configuration.md  docs/troubleshooting.md  docs/how-it-works.md
   docs/IMPLEMENTATION_PLAN.md  docs/ARCHITECTURE.md  docs/images/
   src/Ororo.Client/
     Ororo.Client.csproj                 # net10.0, zero Jellyfin refs, zero third-party packages
@@ -645,6 +646,7 @@ Raise the limits (for example Movies 2,500, Shows 500) once Phase 1 shows CPU, R
 | 2026-11-28 | Episode NFO uses `<episodenumberend>` for `"1-2"` numbers; Specials fallback numbers start after the highest real special | §7.5.2 |
 | 2026-11-28 | Test images: `jellyfin/jellyfin:12.4` (no `12.4.0` tag exists). The fake Ororo for e2e is an ASP.NET minimal API built in Docker | §10 |
 | 2026-11-28 | Live testing (owner's NAS, Wholphin on the Shield) is done by a separate tester session; the development session builds, tests locally and fixes. The development session can't use the owner's credentials | Owner's instruction |
+| 2026-11-28 | Docs restructured by purpose (tutorial / reference / troubleshooting / explanation): a short README; `docs/user-guide.md` replaces `docs/HOWTO.md`; new `configuration.md`, `troubleshooting.md`, `how-it-works.md`, a `docs/README.md` index and a root `llms.txt` for AI assistants. Diagrams are Mermaid, so GitHub renders them and they stay editable as text | Owner: rewrite the docs for every kind of reader (users and AI), short README, diagrams |
 
 ---
 
@@ -659,4 +661,5 @@ Raise the limits (for example Movies 2,500, Shows 500) once Phase 1 shows CPU, R
 | 2026-11-28 | Phase 2 docs, workflows | Written | README, ARCHITECTURE, CONTRIBUTING, SECURITY, CHANGELOG; ci/release/canary/dependabot. Not pushed yet: the first push and the `v0.1.0` tag wait for the owner's go-ahead |
 | 2026-11-28 | Phase 1 acceptance | Passed on the owner's NAS + Shield (tester session) | Sync with real catalogue; Wholphin Direct Play 1080p (~5 s start, server CPU 1–6 %), seeking, subtitles on first play, favourites, Continue Watching/Next Up, second sync 0 files, logs free of secrets |
 | 2026-11-28 | Releases | v0.1.0, v0.1.1, v0.1.2 | 0.1.1: live-catalogue parse fix, proxy delivery, subtitle prefetch, owned-title skip, Ororo.tv studio/tag, NFO cleanup/re-render. 0.1.2: optional poster badge incl. Continue Watching thumbs. CI green on every release |
+| 2026-11-28 | Docs rewrite | Done | README, user guide, configuration, troubleshooting & FAQ, how it works, architecture, contributing, docs index, `llms.txt`; facts checked against the code (config defaults, routes, guard limits, selection order) |
 | 2026-11-28 | Open | Owner | Make the repo public (blocked for the agent), author email in history, Dependabot PRs #2–#6 (merge/rebase blocked for the agent). Untested on the real server: Max720/Adaptive, Tailscale, Intro Skipper. Phase 3 (segment provider, trickplay, auto-subtitles, translations) not started |

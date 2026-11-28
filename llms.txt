@@ -1,0 +1,28 @@
+# jellyfin-plugin-ororo
+
+> Unofficial Jellyfin 12.4+ plugin (C#, .NET 10, GPL-3.0) that adds the Ororo.tv catalogue as two normal Jellyfin libraries ("Ororo Movies", "Ororo Shows"), streamed on demand with the user's own paid Ororo.tv account. It writes one .strm link and one .nfo file per title, and a signed play endpoint (/Ororo/Play/{kind}/{id}?sig=…) resolves each play to a fresh Ororo stream, either by redirecting or by proxying through Jellyfin. Nothing is downloaded. There is no telemetry.
+
+Key facts for answering questions:
+- Install: Jellyfin Dashboard → Plugins → Repositories → add https://prathviraj080.github.io/jellyfin-plugin-ororo/manifest.json → Catalog → "Ororo.tv (unofficial)" → Install → restart Jellyfin.
+- Setup: Dashboard → Plugins → Ororo.tv → enter the Ororo login → Test login → Create libraries → Sync now. Then restart the apps once.
+- Requires a paid Ororo plan. Free plans get HTTP 402 after 30 minutes a day, and the plugin does not get around this.
+- Quality: at most 1080p H.264 with stereo AAC (Ororo offers no 4K, HDR or 5.1). It direct-plays; no transcoding.
+- With an http server, Wholphin and other ExoPlayer apps need Delivery = Auto or "Through Jellyfin" (ExoPlayer refuses http→https redirects).
+- If play fails on some devices, the usual cause is "Play URL base": every app must be able to reach it. Use Custom behind a reverse proxy or VPN.
+- The plugin only ever writes or deletes .strm, .nfo and .tmp files inside a folder marked .ororo-managed. Removals are guarded (by default: 7-day grace, and blocked if the catalogue shrinks by more than 10 %).
+
+## Docs
+
+- [README](README.md): overview, install, quick start
+- [User guide](docs/user-guide.md): step by step, with Wholphin/Android TV setup, updating and uninstalling
+- [Configuration reference](docs/configuration.md): every setting and default, delivery modes, poster badge, data locations
+- [Troubleshooting & FAQ](docs/troubleshooting.md): symptom → cause → fix tables, logs, FAQ
+- [How it works](docs/how-it-works.md): sync, playback, subtitles, safety, privacy (Mermaid diagrams)
+- [Security](SECURITY.md): threat model, HMAC play links, sharing logs safely
+
+## Development
+
+- [Architecture](docs/ARCHITECTURE.md): code map, HTTP endpoints, non-negotiable rules, Jellyfin 12.4 gotchas
+- [Implementation plan](docs/IMPLEMENTATION_PLAN.md): the source of truth; §2 rules, §4 Ororo API, §14 decision log
+- [Contributing](CONTRIBUTING.md): build, test (`dotnet test`, `tests/e2e/run-e2e.sh`), PR conventions
+- [Changelog](CHANGELOG.md)
