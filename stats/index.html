@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ororo plugin: downloads</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #101418; color: #e8eef3; margin: 0; min-height: 100vh; display: grid; place-items: center; }
+    main { text-align: center; padding: 2rem; max-width: 40rem; }
+    .num { font-size: 6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .label { opacity: .7; margin-top: .5rem; }
+    table { margin: 2rem auto 0; border-collapse: collapse; min-width: 16rem; }
+    th, td { padding: .35rem .9rem; border-bottom: 1px solid #2a323a; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    .note { opacity: .5; font-size: .85rem; margin-top: 2rem; }
+    .err { color: #f08080; }
+  </style>
+</head>
+<body>
+<main>
+  <div class="num" id="total">…</div>
+  <div class="label">plugin zip downloads, all versions</div>
+  <table id="releases"><thead><tr><th>Version</th><th>Downloads</th></tr></thead><tbody></tbody></table>
+  <div class="note">
+    Counted by GitHub from release downloads. Updates, reinstalls and CI runs count too, so this is an upper bound
+    on installs. Source: <a href="https://github.com/prathviraj080/jellyfin-plugin-ororo/releases" style="color:inherit">the releases page</a>.
+  </div>
+</main>
+<script>
+  const API = "https://api.github.com/repos/prathviraj080/jellyfin-plugin-ororo/releases?per_page=100";
+
+  fetch(API, { headers: { Accept: "application/vnd.github+json" } })
+    .then(r => { if (!r.ok) throw new Error("GitHub API " + r.status); return r.json(); })
+    .then(releases => {
+      let total = 0;
+      const tbody = document.querySelector("#releases tbody");
+      for (const rel of releases) {
+        const n = (rel.assets || []).reduce((sum, a) => sum + a.download_count, 0);
+        total += n;
+        const tr = document.createElement("tr");
+        tr.innerHTML = "<td></td><td></td>";
+        tr.children[0].textContent = rel.tag_name;
+        tr.children[1].textContent = n.toLocaleString();
+        tbody.appendChild(tr);
+      }
+      document.getElementById("total").textContent = total.toLocaleString();
+    })
+    .catch(err => {
+      const el = document.getElementById("total");
+      el.textContent = "unavailable";
+      el.classList.add("err");
+      console.error(err);
+    });
+</script>
+</body>
+</html>
